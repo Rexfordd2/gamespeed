@@ -19,13 +19,25 @@ vi.mock('../utils/soundCues', async importOriginal => {
 
 vi.mock('framer-motion', async () => {
   const ReactLib = await import('react');
+  // Cache one component per tag so targets keep the same DOM node between renders.
+  const cache = new Map<string, React.ComponentType>();
+  const motionOnlyProps = ['initial', 'animate', 'exit', 'transition', 'whileTap', 'whileHover', 'layout'];
   const motion = new Proxy(
     {},
     {
-      get: (_, tagName: string) =>
-        ReactLib.forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(
-          ({ children, ...props }, ref) => ReactLib.createElement(tagName, { ...props, ref }, children),
-        ),
+      get: (_, tagName: string) => {
+        if (!cache.has(tagName)) {
+          cache.set(
+            tagName,
+            ReactLib.forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>(({ children, ...props }, ref) => {
+              const domProps = { ...props } as Record<string, unknown>;
+              motionOnlyProps.forEach(key => delete domProps[key]);
+              return ReactLib.createElement(tagName, { ...domProps, ref }, children);
+            }) as unknown as React.ComponentType,
+          );
+        }
+        return cache.get(tagName);
+      },
     },
   );
 
