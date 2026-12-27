@@ -8,8 +8,18 @@
  * The reader is the same as Vanta's live movement module
  * (src/lib/capture/live-movement.ts), with the thresholds from the Movement lab
  * prototype tested on Dec 26. The two apps don't share code, so keep the two
- * copies in step when the thresholds change.
+ * copies in step when the thresholds change. The rules are written down in
+ * docs/camera/movement-contract-v1.md, and both apps run the same cases from
+ * src/tests/fixtures/movement-contract-v1.json.
  */
+
+import {
+  createMovementEventDetector,
+  MOVEMENT_EVENT_COOLDOWN_MS,
+  MOVEMENT_MIN_VISIBILITY,
+  MOVEMENT_SQUAT_HOLD_MS,
+  type MovementMove,
+} from './movementContract';
 
 export type MovementLane = -1 | 0 | 1;
 
@@ -30,7 +40,8 @@ const SHOULDER_RIGHT = 12;
 const HIP_LEFT = 23;
 const HIP_RIGHT = 24;
 const REQUIRED_POINTS = [SHOULDER_LEFT, SHOULDER_RIGHT, HIP_LEFT, HIP_RIGHT] as const;
-const MIN_VISIBILITY = 0.55;
+/** A landmark counts only above this visibility (movement contract v1). */
+const MIN_VISIBILITY = MOVEMENT_MIN_VISIBILITY;
 const STILL_TOLERANCE = 0.012;
 const SMOOTHING = 0.55;
 
@@ -219,6 +230,10 @@ export function createLiveMovementReader(
       const body = readBody(landmarks);
       if (!body) {
         // Keep the still reading, but stop reporting moves until the body is back.
+        // Clear the smoothing and the lane, so the first frame back starts from
+        // where the body is now and can't fire a move left over from before.
+        smoothed = null;
+        lane = 0;
         state = {
           ...IDLE_STATE,
           status: hasAnyBody(landmarks) ? 'partial_body' : 'no_body',
@@ -252,69 +267,35 @@ export function createLiveMovementReader(
   };
 }
 
-export type BodyGesture = 'left' | 'right' | 'up' | 'down';
+export type BodyGesture = MovementMove;
 
-export const BODY_SQUAT_HOLD_MS = 200;
-export const BODY_GESTURE_COOLDOWN_MS = 250;
+export const BODY_SQUAT_HOLD_MS = MOVEMENT_SQUAT_HOLD_MS;
+export const BODY_GESTURE_COOLDOWN_MS = MOVEMENT_EVENT_COOLDOWN_MS;
 
 export type BodyGestureDetector = {
-  /** Feed the reader's latest state; returns a move once, as it starts. */
+  /** Feed the reader's latest state; returns a move once, as it is confirmed. */
   update(state: LiveMovementState, nowMs: number): BodyGesture | null;
   reset(): void;
 };
 
 /**
- * Turns the reader's lane, jump and squat into one-off Swipe Strike moves.
- * A lean counts once as it crosses into a side, a jump once as it leaves the
- * ground, and a squat once it has been held briefly, so a wobble isn't a move.
+ * Turns the reader's lane, jump and squat into one-off Swipe Strike moves, by
+ * the movement contract's rules (src/input/movementContract.ts): a lean counts
+ * once as it crosses into a side, a jump once as it leaves the ground, and a
+ * squat once it has been held briefly, so a wobble isn't a move.
  */
 export function createBodyGestureDetector(
   options: { squatHoldMs?: number; cooldownMs?: number } = {},
 ): BodyGestureDetector {
-  const squatHoldMs = options.squatHoldMs ?? BODY_SQUAT_HOLD_MS;
-  const cooldownMs = options.cooldownMs ?? BODY_GESTURE_COOLDOWN_MS;
-  let previousLane: MovementLane = 0;
-  let previousJump = false;
-  let squatSince: number | null = null;
-  let squatFired = false;
-  let lastGestureAt = Number.NEGATIVE_INFINITY;
-
-  const reset = () => {
-    previousLane = 0;
-    previousJump = false;
-    squatSince = null;
-    squatFired = false;
-  };
-
+  const detector = createMovementEventDetector({
+    squatHoldMs: options.squatHoldMs ?? BODY_SQUAT_HOLD_MS,
+    cooldownMs: options.cooldownMs ?? BODY_GESTURE_COOLDOWN_MS,
+  });
   return {
     update(state, nowMs) {
-      if (state.status !== 'ready') {
-        reset();
-        return null;
-      }
-      let gesture: BodyGesture | null = null;
-      if (state.lane !== previousLane && state.lane !== 0) {
-        gesture = state.lane === -1 ? 'left' : 'right';
-      } else if (state.jump && !previousJump) {
-        gesture = 'up';
-      }
-      if (state.squat) {
-        if (squatSince === null) squatSince = nowMs;
-        if (!squatFired && nowMs - squatSince >= squatHoldMs) {
-          squatFired = true;
-          gesture = gesture ?? 'down';
-        }
-      } else {
-        squatSince = null;
-        squatFired = false;
-      }
-      previousLane = state.lane;
-      previousJump = state.jump;
-      if (gesture && nowMs - lastGestureAt < cooldownMs) return null;
-      if (gesture) lastGestureAt = nowMs;
-      return gesture;
+      return detector.update(state, nowMs)?.move ?? null;
     },
-    reset,
+    reset: () => detector.reset(),
   };
 }
 

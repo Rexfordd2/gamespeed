@@ -10,6 +10,7 @@ import {
   gestureFromKey,
 } from '../input/bodyInput';
 import { disposePoseLandmarker, getPoseLandmarker } from '../input/poseLandmarker';
+import { selectPrimaryPose } from '../input/movementContract';
 import { BODY_MODE_HOW_TO, BODY_MODE_NAMES, isBodyMode } from '../input/bodyModes';
 
 type GameComponentProps = Parameters<typeof Game>[0];
@@ -227,7 +228,8 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
       lastTimestampRef.current = timestamp;
       let landmarks = null;
       try {
-        landmarks = landmarker.detectForVideo(video, timestamp).landmarks?.[0] ?? null;
+        // With more than one person in view, the closest one is the player.
+        landmarks = selectPrimaryPose(landmarker.detectForVideo(video, timestamp).landmarks);
       } catch {
         return;
       }

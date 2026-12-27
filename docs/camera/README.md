@@ -27,7 +27,7 @@ Each level is separate. A later level is never claimed from an earlier one.
 | Sound cues and crowd noise (touch play, no camera) | `feat/sound-cues` (0f2ce05) | yes | yes, 171 tests | yes | no | no | no |
 | Body Swipe Strike and the age step | `feat/body-swipe-strike` (e8a6648) | yes | yes, 200 tests | yes | no | no | no |
 | Body Reaction Benchmark and Scan check | `feat/body-reaction-benchmark` (68bfd7e) | yes | yes, 212 tests | yes | no | no | no |
-| Movement contract v1, camera policy header and these docs | `feat/movement-contract-v1` | see branch | see branch | see branch | no | no | no |
+| Movement contract v1, closest-person pick, camera policy header, these docs | `feat/movement-contract-v1` | yes | yes, 229 tests | after push | no | no | no |
 | Voice cues | on hold: the microphone stays off | no | no | no | no | no | no |
 
 ## Branch map
@@ -77,6 +77,19 @@ Build-time Vite values. Changing one needs a new build.
 - **Camera life:** `BodySwipeSession.tsx` stops the camera when the round ends,
   the screen is hidden, the page is left and the screen closes, and closes the
   tracker.
+
+## What contract v1 changed in body play
+
+- The move rules are the same as before (squat held 200 ms, 250 ms between
+  moves) but now live in `src/input/movementContract.ts`, shared word for word
+  with Vanta through the fixture file.
+- A moment out of view no longer leaves an old lean behind, so coming back into
+  view can't fire an extra move.
+- With more than one person in view, the closest one is the player.
+- `vercel.json` sends `Permissions-Policy: camera=(self), microphone=(), geolocation=()`,
+  checked by `src/tests/cameraPolicy.test.ts`.
+- Body moves are still scored when confirmed, not from their start. That is the
+  next queue item.
 
 ## Known blockers
 
