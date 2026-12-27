@@ -15,7 +15,8 @@ const INPUT_LABELS: Record<InputMethod, string> = {
 };
 
 /**
- * Touch or body choice for Swipe Strike, with the age step that camera modes
+ * Touch or body choice for Swipe Strike, Reaction Benchmark and Scan check
+ * (Peripheral Pulse), with the age step that camera modes
  * need. Shown only when body modes are switched on.
  */
 export const BodyControlPanel = ({ settings, onChange }: BodyControlPanelProps) => {
@@ -43,9 +44,12 @@ export const BodyControlPanel = ({ settings, onChange }: BodyControlPanelProps) 
   return (
     <div className="mt-3" data-testid="body-control-panel">
       <p className="text-[10px] uppercase tracking-[0.16em]" style={labelStyle}>
-        Swipe Strike control
+        Camera control
       </p>
-      <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Swipe Strike control">
+      <p className="mt-1 text-xs" style={{ color: theme.textColor, opacity: 0.7 }}>
+        Works in Swipe Strike, Reaction Benchmark and Peripheral Pulse (as Scan check).
+      </p>
+      <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Camera control">
         {(['touch', 'body'] as InputMethod[]).map(method => {
           const isActive = settings.inputMethod === method;
           const disabled = method === 'body' && !access.allowed;

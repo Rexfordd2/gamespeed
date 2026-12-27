@@ -10,6 +10,7 @@ import {
   gestureFromKey,
 } from '../input/bodyInput';
 import { disposePoseLandmarker, getPoseLandmarker } from '../input/poseLandmarker';
+import { BODY_MODE_HOW_TO, BODY_MODE_NAMES, isBodyMode } from '../input/bodyModes';
 
 type GameComponentProps = Parameters<typeof Game>[0];
 
@@ -37,8 +38,9 @@ const stopStream = (stream: MediaStream | null) => {
 };
 
 /**
- * Body Swipe Strike: camera setup, a still reading, then the normal Swipe
- * Strike round with body moves in place of finger swipes.
+ * Camera play for Swipe Strike, Reaction Benchmark and Scan check: camera
+ * setup, a still reading, then the normal round with body moves in place of taps
+ * and swipes.
  *
  * Nothing is recorded or uploaded. Each frame is read for shoulder and hip
  * points and dropped. The camera stops when the round ends, the player leaves,
@@ -46,6 +48,8 @@ const stopStream = (stream: MediaStream | null) => {
  */
 export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionProps) => {
   const { theme } = useTheme();
+  const bodyMode = gameProps.mode && isBodyMode(gameProps.mode) ? gameProps.mode : 'swipeStrike';
+  const modeName = BODY_MODE_NAMES[bodyMode];
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -171,7 +175,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
     setCountdown(COUNTDOWN_SECONDS);
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setMessage('This browser has no camera access. Touch Swipe Strike still works.');
+      setMessage('This browser has no camera access. Touch play still works.');
       setPhase('stopped');
       return;
     }
@@ -327,12 +331,12 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
 
       {showSetup && (
         <div className="mx-auto mt-4 w-full max-w-sm rounded-2xl p-4" style={panelStyle}>
-          <h2 className="text-lg font-bold">Body Swipe Strike (beta)</h2>
+          <h2 className="text-lg font-bold">{modeName} (beta)</h2>
           {phase === 'intro' && (
             <>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }}>
                 <li>Prop the phone up and stand 2 to 3 metres back, so your shoulders and hips are in view.</li>
-                <li>Lean or step left and right, jump for up, and squat for down.</li>
+                <li>{BODY_MODE_HOW_TO[bodyMode]}</li>
                 <li>Clear a safe space around you first. You will move fast.</li>
                 <li>Nothing is recorded or uploaded. The camera turns off when the round ends or you leave.</li>
               </ul>

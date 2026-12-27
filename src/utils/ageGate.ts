@@ -1,4 +1,5 @@
 import type { AgeGroup, BodyControlSettings, InputMethod } from '../types/game';
+import { isBodyMode } from '../input/bodyModes';
 
 /**
  * Age step for camera modes.
@@ -49,7 +50,7 @@ export const bodyModeAccess = (ageGroup: AgeGroup | null | undefined): BodyModeA
   return {
     allowed: false,
     reason: 'under_18',
-    message: 'Body control is in beta for players 18 or over for now. Touch Swipe Strike is ready to play.',
+    message: 'Body control is in beta for players 18 or over for now. Touch play is ready.',
   };
 };
 
@@ -98,7 +99,7 @@ export const resolveInputMethodForRound = (
   settings: BodyControlSettings,
   enabled: boolean,
 ): InputMethod => {
-  if (!enabled || mode !== 'swipeStrike') return 'touch';
+  if (!enabled || !isBodyMode(mode)) return 'touch';
   if (settings.inputMethod !== 'body') return 'touch';
   return bodyModeAccess(settings.ageGroup).allowed ? 'body' : 'touch';
 };

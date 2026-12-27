@@ -55,9 +55,9 @@ import {
   BODY_MIN_SPAWN_INTERVAL_MS,
   BODY_RESET_GAP_MS,
   BodyGesture,
-  getBodySwipeLifespanSeconds,
   getBodySwipeTimingWindow,
 } from '../input/bodyInput';
+import { answerBodyGesture, getBodyLifespanSeconds, isBodyMode } from '../input/bodyModes';
 
 interface GameProps {
   mode?: GameModeType;
@@ -158,7 +158,7 @@ export const Game = ({
   const crowdNoise = resolveCrowdNoiseForMode(activeMode, soundTraining.crowdNoise, lowStimulusMode);
   const playsSpawnSound = cueStyle !== 'visual';
   const isSoundOnlySwipe = cueStyle === 'soundOnly' && isSwipeMode;
-  const isBodyInput = inputMethod === 'body' && isSwipeMode && !!bodyGestureSource;
+  const isBodyInput = inputMethod === 'body' && isBodyMode(activeMode) && !!bodyGestureSource;
   const sportPack = getSportPack(selectedSport);
   const sportAssets = getSportPackAssets(sportPack);
   const instinctTargetPath = resolveInstinctTargetPath(activeMode);
@@ -753,8 +753,8 @@ export const Game = ({
         streakRef.current,
         MIN_SPAWN_INTERVAL_MS,
       );
-      const streakScaledLifespanSeconds = isBodyInput
-        ? getBodySwipeLifespanSeconds(1 - remainingMs / ROUND_MS)
+      const streakScaledLifespanSeconds = isBodyInput && isBodyMode(activeMode)
+        ? getBodyLifespanSeconds(activeMode, 1 - remainingMs / ROUND_MS)
         : scaleSecondsByStreak(
             gameMode.config.targetLifespan,
             streakRef.current,
@@ -1295,23 +1295,53 @@ export const Game = ({
     });
   }, [clearHoldTrackingState, clearHoldVisual, isSequenceMode]);
 
+  // A body move that was wrong or early: counted like a missed swipe. In
+  // Reaction Benchmark a move before the target shows is a false start.
+  const handleBodyMiss = useCallback(
+    (targetId: string | null) => {
+      if (isPausedRef.current || gameOverFiredRef.current) return;
+      playEffect('miss');
+      fireHaptic('miss');
+      triggerMissFeedback();
+      attemptsRef.current += 1;
+      falseStartsRef.current += 1;
+      missesRef.current += 1;
+      setMisses(prev => prev + 1);
+      if (streakRef.current !== 0) {
+        streakRunsRef.current.push(streakRef.current);
+        streakRef.current = 0;
+        setStreak(0);
+      }
+      if (targetId) {
+        setTargets(prev => {
+          const next = prev.filter(target => target.id !== targetId);
+          targetsRef.current = next;
+          return next;
+        });
+      }
+    },
+    [fireHaptic, playEffect, triggerMissFeedback],
+  );
+
   // Body control: each camera move answers the current cue, through the same hit
-  // and miss paths a finger swipe uses, so scoring, streaks and stats stay the same.
+  // and miss paths a finger uses, so scoring, streaks and stats stay the same.
   useEffect(() => {
     if (!isBodyInput || !bodyGestureSource) return undefined;
     return bodyGestureSource.subscribe(gesture => {
       if (isPausedRef.current || gameOverFiredRef.current) return;
-      const target = targetsRef.current[0];
-      if (!target?.swipeDirection) return;
-      if (gesture === target.swipeDirection) {
-        handleTargetClick(target.id);
+      const answer = answerBodyGesture(activeMode, gesture, targetsRef.current);
+      if (answer.kind === 'ignore') return;
+      if (answer.kind === 'hit') {
+        handleTargetClick(answer.targetId);
+      } else if (activeMode === 'swipeStrike' && answer.targetId) {
+        handleSwipeAttemptFail(answer.targetId);
       } else {
-        handleSwipeAttemptFail(target.id);
+        handleBodyMiss(answer.targetId);
       }
       // Give the player a moment to come back to the middle before the next cue.
       nextSpawnAtRef.current = Math.max(nextSpawnAtRef.current, Date.now() + BODY_RESET_GAP_MS);
     });
-  }, [bodyGestureSource, handleSwipeAttemptFail, handleTargetClick, isBodyInput]);
+  }, [activeMode, bodyGestureSource, handleBodyMiss, handleSwipeAttemptFail, handleTargetClick, isBodyInput]);
 
   // The round waits while the player is out of the camera's view.
   const pausedForBodyRef = useRef(false);
