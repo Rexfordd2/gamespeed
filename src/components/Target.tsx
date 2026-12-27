@@ -37,6 +37,8 @@ interface TargetProps {
   }) => void;
   onHoldPointerMove?: (payload: { pointerId: number; x: number; y: number }) => void;
   onHoldPointerEnd?: (payload: { pointerId: number }) => void;
+  /** Sound-only rounds: the direction comes from the sound, so the arrow stays hidden. */
+  hideDirectionHint?: boolean;
 }
 
 export const Target = ({
@@ -52,6 +54,7 @@ export const Target = ({
   onHoldPointerStart,
   onHoldPointerMove,
   onHoldPointerEnd,
+  hideDirectionHint = false,
 }: TargetProps) => {
   const { theme } = useTheme();
   const [showSuccess, setShowSuccess] = useState(false);
@@ -220,7 +223,7 @@ export const Target = ({
     });
   };
 
-  const directionHint = target.swipeDirection
+  const directionHint = target.swipeDirection && !hideDirectionHint
     ? {
         left: (
           <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
@@ -265,8 +268,10 @@ export const Target = ({
   const ariaLabel =
     interactionMode === 'hold'
       ? 'Hold target'
-      : interactionMode === 'swipe' && target.swipeDirection
+      : interactionMode === 'swipe' && target.swipeDirection && !hideDirectionHint
       ? `Swipe target ${target.swipeDirection}`
+      : interactionMode === 'swipe'
+      ? 'Swipe target'
       : 'Hit target';
 
   return (

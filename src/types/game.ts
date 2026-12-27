@@ -4,11 +4,22 @@ export type GameState = 'start' | 'playing' | 'end' | 'stats' | 'coach';
 
 export type CueIntensity = 'minimal' | 'standard' | 'guided';
 
+/** How a round's cues reach the player: on screen, on screen plus a sound, or by sound alone. */
+export type CueStyle = 'visual' | 'soundAndVisual' | 'soundOnly';
+/** Crowd noise played under a round to train focus through distraction. */
+export type CrowdNoiseLevel = 'off' | 'light' | 'loud';
+
+export interface SoundTrainingSettings {
+  cueStyle: CueStyle;
+  crowdNoise: CrowdNoiseLevel;
+}
+
 export interface SessionOptions {
   lowStimulus?: boolean;
   includeRoutine?: boolean;
   cueIntensity?: CueIntensity;
   hapticsEnabled?: boolean;
+  soundTraining?: SoundTrainingSettings;
 }
 
 export type GameModeType =
@@ -110,6 +121,10 @@ export interface GameResult {
   /** Benchmark mode only: composite 0–100 score combining accuracy (60%) and speed (40%). */
   benchmarkScore?: number;
   readinessMetrics?: ReadinessMetrics;
+  /** Cue style the round actually used (after mode support was applied). Absent means visual. */
+  cueStyle?: CueStyle;
+  /** Crowd noise level the round actually used. Absent means off. */
+  crowdNoise?: CrowdNoiseLevel;
 }
 
 // ---------- Persistent stats types ----------
@@ -134,6 +149,9 @@ export interface StoredRound {
     metricsVersion: number;
     runwayCompletionsCount?: number;
     sleepCorrelationState?: 'pending' | 'insufficient_data' | 'available';
+    /** Sound-only rounds keep their own personal bests. Absent means visual. */
+    cueStyle?: CueStyle;
+    crowdNoise?: CrowdNoiseLevel;
   };
 }
 

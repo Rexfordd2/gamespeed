@@ -1,5 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { CueIntensity, Target as TargetType, GameModeType, GameResult } from '../types/game';
+import {
+  CueIntensity,
+  Target as TargetType,
+  GameModeType,
+  GameResult,
+  SoundTrainingSettings,
+} from '../types/game';
 import { useTheme } from '../context/ThemeContext';
 import { useAudio } from './AudioManager';
 import { SportType, getSportPack } from '../config/sports';
@@ -33,6 +39,17 @@ import { getAnimalInstinct, getInstinctIdentityCue } from '../config/animalInsti
 import { hasSeenModeIntro, markModeIntroSeen, motionDurations } from '../config/motion';
 import { triggerHapticCue } from '../utils/haptics';
 import { resolveInstinctTargetPath, resolveSharedVisualPath } from '../config/assetRegistry';
+import {
+  DEFAULT_SOUND_TRAINING_SETTINGS,
+  getSpawnSoundCue,
+  holdSwipeTargetStill,
+  playSoundCue,
+  resolveCrowdNoiseForMode,
+  resolveCueStyleForMode,
+  setSoundCuesMuted,
+  startCrowdNoise,
+  stopCrowdNoise,
+} from '../utils/soundCues';
 
 interface GameProps {
   mode?: GameModeType;
@@ -43,6 +60,7 @@ interface GameProps {
   includeBreathingRoutine?: boolean;
   cueIntensity?: CueIntensity;
   hapticsEnabled?: boolean;
+  soundTraining?: SoundTrainingSettings;
 }
 
 const DEFAULT_ROUND_SECONDS = 60;
@@ -97,6 +115,7 @@ export const Game = ({
   includeBreathingRoutine = false,
   cueIntensity = 'standard',
   hapticsEnabled = false,
+  soundTraining = DEFAULT_SOUND_TRAINING_SETTINGS,
 }: GameProps) => {
   const activeMode = resolvePlayableMode(mode);
   const modeManifest = getModeManifest(activeMode);
@@ -112,7 +131,11 @@ export const Game = ({
   const ROUND_MS = ROUND_SECONDS * 1000;
 
   const { theme } = useTheme();
-  const { playEffect, playCue, startBackgroundMusic, stopBackgroundMusic } = useAudio();
+  const { playEffect, playCue, startBackgroundMusic, stopBackgroundMusic, isMuted, toggleMute } = useAudio();
+  const cueStyle = resolveCueStyleForMode(activeMode, soundTraining.cueStyle);
+  const crowdNoise = resolveCrowdNoiseForMode(activeMode, soundTraining.crowdNoise, lowStimulusMode);
+  const playsSpawnSound = cueStyle !== 'visual';
+  const isSoundOnlySwipe = cueStyle === 'soundOnly' && isSwipeMode;
   const sportPack = getSportPack(selectedSport);
   const sportAssets = getSportPackAssets(sportPack);
   const instinctTargetPath = resolveInstinctTargetPath(activeMode);
@@ -419,6 +442,7 @@ export const Game = ({
     (trigger: 'timeout' | 'quit') => {
       if (gameOverFiredRef.current) return;
       gameOverFiredRef.current = true;
+      stopCrowdNoise();
       if (trigger === 'timeout') {
         playEffect('success');
         fireHaptic(activeMode === 'reactionBenchmark' ? 'benchmarkComplete' : 'complete');
@@ -477,9 +501,20 @@ export const Game = ({
         medianReactionTimeMs,
         benchmarkScore,
         readinessMetrics,
+        ...(cueStyle !== 'visual' ? { cueStyle } : {}),
+        ...(crowdNoise !== 'off' ? { crowdNoise } : {}),
       });
     },
-    [activeMode, fireHaptic, instinct.experienceName, onGameOver, playEffect, selectedSport],
+    [
+      activeMode,
+      crowdNoise,
+      cueStyle,
+      fireHaptic,
+      instinct.experienceName,
+      onGameOver,
+      playEffect,
+      selectedSport,
+    ],
   );
 
   useEffect(() => {
@@ -643,6 +678,32 @@ export const Game = ({
     nextSpawnAtRef.current = Date.now();
   }, [activeMode]);
 
+  // Sound training: the player picked sound, so a muted game turns sound on for this round.
+  const usesSoundTraining = playsSpawnSound || crowdNoise !== 'off';
+  const hasAutoUnmutedRef = useRef(false);
+  useEffect(() => {
+    if (!usesSoundTraining || hasAutoUnmutedRef.current) return;
+    hasAutoUnmutedRef.current = true;
+    if (isMuted) {
+      void toggleMute();
+    }
+  }, [isMuted, toggleMute, usesSoundTraining]);
+
+  useEffect(() => {
+    setSoundCuesMuted(isMuted);
+  }, [isMuted]);
+
+  // Crowd noise runs only while the round is live, and stops when it pauses or ends.
+  useEffect(() => {
+    if (crowdNoise === 'off' || isMuted || isPaused || isPrePlayActive) {
+      stopCrowdNoise();
+      return;
+    }
+    startCrowdNoise(crowdNoise);
+  }, [crowdNoise, isMuted, isPaused, isPrePlayActive]);
+
+  useEffect(() => () => stopCrowdNoise(), []);
+
   useEffect(() => {
     const gameMode = gameModes[activeMode];
     const interval = window.setInterval(() => {
@@ -746,9 +807,15 @@ export const Game = ({
               !aliveTargets.some(existingTarget => existingTarget.id === generatedTarget.id),
           );
           nextTargets = hasNewTarget
-            ? keepTargetsInPlayfield(generatedTargets)
+            ? keepTargetsInPlayfield(
+                isSoundOnlySwipe ? generatedTargets.map(holdSwipeTargetStill) : generatedTargets,
+              )
             : generatedTargets;
-          if (hasNewTarget && isSwipeMode && modeAudioHooks.onSwipeSpawnByDirection) {
+          if (hasNewTarget && playsSpawnSound) {
+            // Sound cue style: the synthesized call replaces the theme's spawn sound, so there is one clear cue.
+            const newestTarget = nextTargets[nextTargets.length - 1];
+            playSoundCue(getSpawnSoundCue(isSwipeMode ? newestTarget?.swipeDirection : undefined));
+          } else if (hasNewTarget && isSwipeMode && modeAudioHooks.onSwipeSpawnByDirection) {
             const newestTarget = nextTargets[nextTargets.length - 1];
             if (newestTarget?.swipeDirection) {
               playCue('mode', resolveModeCue(`swipe-${newestTarget.swipeDirection}` as SportModeCueKey));
@@ -884,8 +951,10 @@ export const Game = ({
     modeAudioHooks.onSwipeSpawnByDirection,
     fireHaptic,
     keepTargetsInPlayfield,
+    isSoundOnlySwipe,
     playEffect,
     playCue,
+    playsSpawnSound,
     resolveModeCue,
     sequencePhaseCues?.input,
     startSequenceRound,
@@ -1313,7 +1382,7 @@ export const Game = ({
   const sequenceExpectedTargetId = sequenceOrderRef.current[sequenceInputStep];
   const activeSwipeTarget = isSwipeMode ? targets[0] : undefined;
   const swipeCueLabel =
-    activeSwipeTarget?.swipeDirection && isSwipeMode
+    activeSwipeTarget?.swipeDirection && isSwipeMode && !isSoundOnlySwipe
       ? getSwipeCueLabel(selectedSport, activeSwipeTarget.swipeDirection)
       : null;
   const holdCueLabel = isHoldMode ? getHoldTrackCueLabel(selectedSport) : null;
@@ -1326,7 +1395,7 @@ export const Game = ({
     isSequenceMode
       ? `${sequencePhase}:${sequenceFeedback ?? 'none'}`
       : isSwipeMode
-        ? `swipe:${activeSwipeTarget?.swipeDirection ?? 'none'}`
+        ? `swipe:${isSoundOnlySwipe ? 'sound' : activeSwipeTarget?.swipeDirection ?? 'none'}`
         : isHoldMode
           ? `hold:${holdIsActive ? 'active' : targets.length > 0 ? 'ready' : 'none'}`
           : `${activeMode}:${targets.length > 0 ? 'engaged' : 'idle'}`;
@@ -1641,6 +1710,7 @@ export const Game = ({
                 onHoldPointerStart={handleHoldPointerStart}
                 onHoldPointerMove={handleHoldPointerMove}
                 onHoldPointerEnd={handleHoldPointerEnd}
+                hideDirectionHint={isSoundOnlySwipe}
               />
             ))}
       </div>
