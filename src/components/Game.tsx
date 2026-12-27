@@ -4,6 +4,7 @@ import {
   Target as TargetType,
   GameModeType,
   GameResult,
+  InputMethod,
   SoundTrainingSettings,
 } from '../types/game';
 import { useTheme } from '../context/ThemeContext';
@@ -50,6 +51,13 @@ import {
   startCrowdNoise,
   stopCrowdNoise,
 } from '../utils/soundCues';
+import {
+  BODY_MIN_SPAWN_INTERVAL_MS,
+  BODY_RESET_GAP_MS,
+  BodyGesture,
+  getBodySwipeLifespanSeconds,
+  getBodySwipeTimingWindow,
+} from '../input/bodyInput';
 
 interface GameProps {
   mode?: GameModeType;
@@ -61,9 +69,20 @@ interface GameProps {
   cueIntensity?: CueIntensity;
   hapticsEnabled?: boolean;
   soundTraining?: SoundTrainingSettings;
+  /** 'body' plays Swipe Strike with camera moves instead of finger swipes. */
+  inputMethod?: InputMethod;
+  /** Body moves from the camera session; only used when inputMethod is 'body'. */
+  bodyGestureSource?: BodyGestureSource;
+  /** True while the player is out of the camera's view; the round waits. */
+  bodyPaused?: boolean;
+}
+
+export interface BodyGestureSource {
+  subscribe: (listener: (gesture: BodyGesture) => void) => () => void;
 }
 
 const DEFAULT_ROUND_SECONDS = 60;
+const noop = () => {};
 const LOOP_TICK_MS = 50;
 const HOLD_BREAK_FEEDBACK_MS = 210;
 const SEQUENCE_SUCCESS_FEEDBACK_MS = 520;
@@ -116,6 +135,9 @@ export const Game = ({
   cueIntensity = 'standard',
   hapticsEnabled = false,
   soundTraining = DEFAULT_SOUND_TRAINING_SETTINGS,
+  inputMethod = 'touch',
+  bodyGestureSource,
+  bodyPaused = false,
 }: GameProps) => {
   const activeMode = resolvePlayableMode(mode);
   const modeManifest = getModeManifest(activeMode);
@@ -136,6 +158,7 @@ export const Game = ({
   const crowdNoise = resolveCrowdNoiseForMode(activeMode, soundTraining.crowdNoise, lowStimulusMode);
   const playsSpawnSound = cueStyle !== 'visual';
   const isSoundOnlySwipe = cueStyle === 'soundOnly' && isSwipeMode;
+  const isBodyInput = inputMethod === 'body' && isSwipeMode && !!bodyGestureSource;
   const sportPack = getSportPack(selectedSport);
   const sportAssets = getSportPackAssets(sportPack);
   const instinctTargetPath = resolveInstinctTargetPath(activeMode);
@@ -503,12 +526,14 @@ export const Game = ({
         readinessMetrics,
         ...(cueStyle !== 'visual' ? { cueStyle } : {}),
         ...(crowdNoise !== 'off' ? { crowdNoise } : {}),
+        ...(isBodyInput ? { inputMethod: 'body' as const } : {}),
       });
     },
     [
       activeMode,
       crowdNoise,
       cueStyle,
+      isBodyInput,
       fireHaptic,
       instinct.experienceName,
       onGameOver,
@@ -728,11 +753,13 @@ export const Game = ({
         streakRef.current,
         MIN_SPAWN_INTERVAL_MS,
       );
-      const streakScaledLifespanSeconds = scaleSecondsByStreak(
-        gameMode.config.targetLifespan,
-        streakRef.current,
-        MIN_TARGET_LIFESPAN_SECONDS,
-      );
+      const streakScaledLifespanSeconds = isBodyInput
+        ? getBodySwipeLifespanSeconds(1 - remainingMs / ROUND_MS)
+        : scaleSecondsByStreak(
+            gameMode.config.targetLifespan,
+            streakRef.current,
+            MIN_TARGET_LIFESPAN_SECONDS,
+          );
 
       if (isSequenceMode) {
         if (sequencePhaseRef.current === 'feedback' && now >= sequencePhaseEndsAtRef.current) {
@@ -821,7 +848,8 @@ export const Game = ({
               playCue('mode', resolveModeCue(`swipe-${newestTarget.swipeDirection}` as SportModeCueKey));
             }
           }
-          nextSpawnAtRef.current = now + streakScaledIntervalMs;
+          nextSpawnAtRef.current =
+            now + (isBodyInput ? Math.max(BODY_MIN_SPAWN_INTERVAL_MS, streakScaledIntervalMs) : streakScaledIntervalMs);
         }
       }
 
@@ -945,6 +973,8 @@ export const Game = ({
     clearHoldVisual,
     finishGame,
     isHoldMode,
+    ROUND_MS,
+    isBodyInput,
     isSequenceMode,
     isSwipeMode,
     holdStartCue,
@@ -1052,10 +1082,10 @@ export const Game = ({
 
       if (isSwipeMode) {
         const elapsedMs = Date.now() - hitTarget.createdAt;
-        const swipeTiming = getSwipeTimingWindow(
-          Math.max(1, hitTarget.lifespan * 1000),
-          screenSizeRef.current.width,
-        );
+        const lifespanMs = Math.max(1, hitTarget.lifespan * 1000);
+        const swipeTiming = isBodyInput
+          ? getBodySwipeTimingWindow(lifespanMs)
+          : getSwipeTimingWindow(lifespanMs, screenSizeRef.current.width);
         const timingVerdict = getSwipeTimingVerdict(elapsedMs, swipeTiming);
         if (timingVerdict !== 'on-time') {
           setSwipeTimingFeedback(timingVerdict);
@@ -1184,6 +1214,7 @@ export const Game = ({
       });
     },
     [
+      isBodyInput,
       isSequenceMode,
       isSwipeMode,
       fireHaptic,
@@ -1263,6 +1294,37 @@ export const Game = ({
       return nextPaused;
     });
   }, [clearHoldTrackingState, clearHoldVisual, isSequenceMode]);
+
+  // Body control: each camera move answers the current cue, through the same hit
+  // and miss paths a finger swipe uses, so scoring, streaks and stats stay the same.
+  useEffect(() => {
+    if (!isBodyInput || !bodyGestureSource) return undefined;
+    return bodyGestureSource.subscribe(gesture => {
+      if (isPausedRef.current || gameOverFiredRef.current) return;
+      const target = targetsRef.current[0];
+      if (!target?.swipeDirection) return;
+      if (gesture === target.swipeDirection) {
+        handleTargetClick(target.id);
+      } else {
+        handleSwipeAttemptFail(target.id);
+      }
+      // Give the player a moment to come back to the middle before the next cue.
+      nextSpawnAtRef.current = Math.max(nextSpawnAtRef.current, Date.now() + BODY_RESET_GAP_MS);
+    });
+  }, [bodyGestureSource, handleSwipeAttemptFail, handleTargetClick, isBodyInput]);
+
+  // The round waits while the player is out of the camera's view.
+  const pausedForBodyRef = useRef(false);
+  useEffect(() => {
+    if (!isBodyInput) return;
+    if (bodyPaused && !isPausedRef.current && !pausedForBodyRef.current) {
+      pausedForBodyRef.current = true;
+      togglePause();
+    } else if (!bodyPaused && pausedForBodyRef.current) {
+      pausedForBodyRef.current = false;
+      if (isPausedRef.current) togglePause();
+    }
+  }, [bodyPaused, isBodyInput, togglePause]);
 
   const handleQuit = useCallback(() => {
     if (window.confirm('Quit this round and return to main menu?')) {
@@ -1704,8 +1766,9 @@ export const Game = ({
                 targetIconFallbackPath={sportAssets.targetIconFallback}
                 chromeIconPath={instinctTargetPath}
                 targetStyle={instinct.targetStyle}
-                onActivate={() => handleTargetClick(target.id)}
-                onSwipeAttemptFail={() => handleSwipeAttemptFail(target.id)}
+                // Body rounds are answered by the camera only, so a finger can't mix into a body score.
+                onActivate={isBodyInput ? noop : () => handleTargetClick(target.id)}
+                onSwipeAttemptFail={isBodyInput ? noop : () => handleSwipeAttemptFail(target.id)}
                 holdVisualState={holdVisualByTarget[target.id]}
                 onHoldPointerStart={handleHoldPointerStart}
                 onHoldPointerMove={handleHoldPointerMove}

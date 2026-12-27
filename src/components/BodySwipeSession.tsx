@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTheme } from '../context/ThemeContext';
+import type { BodyControlSettings } from '../types/game';
+import { Game, type BodyGestureSource } from './Game';
+import {
+  BodyGesture,
+  LiveMovementStatus,
+  createBodyGestureDetector,
+  createLiveMovementReader,
+  gestureFromKey,
+} from '../input/bodyInput';
+import { disposePoseLandmarker, getPoseLandmarker } from '../input/poseLandmarker';
+
+type GameComponentProps = Parameters<typeof Game>[0];
+
+interface BodySwipeSessionProps {
+  gameProps: Omit<GameComponentProps, 'inputMethod' | 'bodyGestureSource' | 'bodyPaused'>;
+  sensitivity: BodyControlSettings['sensitivity'];
+}
+
+type Phase = 'intro' | 'starting' | 'calibrating' | 'countdown' | 'playing' | 'stopped';
+
+const DETECT_EVERY_MS = 33;
+const COUNTDOWN_SECONDS = 3;
+/** How long the body can be out of view before the round waits for the player. */
+const OUT_OF_VIEW_PAUSE_MS = 300;
+
+const STATUS_TEXT: Record<LiveMovementStatus, string> = {
+  no_body: 'Step into view, 2 to 3 metres from the phone.',
+  partial_body: 'Step back until your shoulders and hips are in view.',
+  calibrating: 'Stand still for a moment.',
+  ready: 'Ready.',
+};
+
+const stopStream = (stream: MediaStream | null) => {
+  stream?.getTracks().forEach(track => track.stop());
+};
+
+/**
+ * Body Swipe Strike: camera setup, a still reading, then the normal Swipe
+ * Strike round with body moves in place of finger swipes.
+ *
+ * Nothing is recorded or uploaded. Each frame is read for shoulder and hip
+ * points and dropped. The camera stops when the round ends, the player leaves,
+ * or the screen is hidden.
+ */
+export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionProps) => {
+  const { theme } = useTheme();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastDetectAtRef = useRef(0);
+  const lastTimestampRef = useRef(0);
+  const readerRef = useRef(createLiveMovementReader({ sensitivity }));
+  const detectorRef = useRef(createBodyGestureDetector());
+  const listenersRef = useRef(new Set<(gesture: BodyGesture) => void>());
+  const outOfViewSinceRef = useRef<number | null>(null);
+  const phaseRef = useRef<Phase>('intro');
+  const runIdRef = useRef(0);
+
+  const [phase, setPhaseState] = useState<Phase>('intro');
+  const [status, setStatus] = useState<LiveMovementStatus>('no_body');
+  const [calibration, setCalibration] = useState(0);
+  const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
+  const [bodyPaused, setBodyPaused] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const setPhase = useCallback((next: Phase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  }, []);
+
+  const gestureSource = useMemo<BodyGestureSource>(
+    () => ({
+      subscribe: listener => {
+        listenersRef.current.add(listener);
+        return () => {
+          listenersRef.current.delete(listener);
+        };
+      },
+    }),
+    [],
+  );
+
+  const emit = useCallback((gesture: BodyGesture) => {
+    listenersRef.current.forEach(listener => listener(gesture));
+  }, []);
+
+  const shutdown = useCallback(() => {
+    runIdRef.current += 1;
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    stopStream(streamRef.current);
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }, []);
+
+  const stopForReason = useCallback(
+    (reason: string) => {
+      if (phaseRef.current === 'intro' || phaseRef.current === 'stopped') return;
+      shutdown();
+      setMessage(reason);
+      setPhase('stopped');
+    },
+    [setPhase, shutdown],
+  );
+
+  // Camera off as soon as the screen is hidden or the page is left.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        stopForReason('The camera turned off because you left the screen. That round was not saved.');
+      }
+    };
+    const onPageHide = () => stopForReason('The camera turned off.');
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [stopForReason]);
+
+  useEffect(
+    () => () => {
+      shutdown();
+      disposePoseLandmarker();
+    },
+    [shutdown],
+  );
+
+  useEffect(() => {
+    readerRef.current.setSensitivity(sensitivity);
+  }, [sensitivity]);
+
+  // Arrow keys stand in for body moves when testing on a laptop in development.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (phaseRef.current !== 'playing' || event.repeat) return;
+      const gesture = gestureFromKey(event.key);
+      if (gesture) {
+        event.preventDefault();
+        emit(gesture);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [emit]);
+
+  // Countdown after the still reading, then the round starts.
+  useEffect(() => {
+    if (phase !== 'countdown') return undefined;
+    if (countdown <= 0) {
+      setPhase('playing');
+      return undefined;
+    }
+    const id = window.setTimeout(() => setCountdown(value => value - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [countdown, phase, setPhase]);
+
+  const startCamera = async () => {
+    setMessage(null);
+    setPhase('starting');
+    const runId = runIdRef.current + 1;
+    runIdRef.current = runId;
+    readerRef.current = createLiveMovementReader({ sensitivity });
+    detectorRef.current = createBodyGestureDetector();
+    outOfViewSinceRef.current = null;
+    setBodyPaused(false);
+    setCountdown(COUNTDOWN_SECONDS);
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMessage('This browser has no camera access. Touch Swipe Strike still works.');
+      setPhase('stopped');
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+    } catch {
+      setMessage('The camera was not allowed. You can allow it in your browser settings and try again.');
+      setPhase('stopped');
+      return;
+    }
+    // Closed or stopped while the permission prompt was open: turn it straight off.
+    if (runId !== runIdRef.current) {
+      stopStream(stream);
+      return;
+    }
+    streamRef.current = stream;
+    const video = videoRef.current;
+    if (!video) {
+      stopStream(stream);
+      return;
+    }
+    video.srcObject = stream;
+    try {
+      await video.play();
+    } catch {
+      // Muted inline video normally plays; frames still arrive if play() rejects.
+    }
+    const landmarker = await getPoseLandmarker();
+    if (runId !== runIdRef.current) return;
+    if (!landmarker) {
+      shutdown();
+      setMessage('The body tracker could not load. Check your connection and try again.');
+      setPhase('stopped');
+      return;
+    }
+    setPhase('calibrating');
+
+    const loop = (now: number) => {
+      if (runId !== runIdRef.current) return;
+      rafRef.current = requestAnimationFrame(loop);
+      if (now - lastDetectAtRef.current < DETECT_EVERY_MS) return;
+      if (!video.videoWidth || video.readyState < 2) return;
+      lastDetectAtRef.current = now;
+      const timestamp = Math.max(lastTimestampRef.current + 1, Math.round(now));
+      lastTimestampRef.current = timestamp;
+      let landmarks = null;
+      try {
+        landmarks = landmarker.detectForVideo(video, timestamp).landmarks?.[0] ?? null;
+      } catch {
+        return;
+      }
+      const state = readerRef.current.update(landmarks);
+      setStatus(previous => (previous === state.status ? previous : state.status));
+      const currentPhase = phaseRef.current;
+
+      if (currentPhase === 'calibrating') {
+        const progress = Math.round(state.calibrationProgress * 20) / 20;
+        setCalibration(previous => (previous === progress ? previous : progress));
+        if (state.status === 'ready') {
+          setCountdown(COUNTDOWN_SECONDS);
+          setPhase('countdown');
+        }
+        return;
+      }
+
+      if (currentPhase === 'playing') {
+        if (state.status === 'ready') {
+          outOfViewSinceRef.current = null;
+          setBodyPaused(previous => (previous ? false : previous));
+          const gesture = detectorRef.current.update(state, now);
+          if (gesture) emit(gesture);
+        } else {
+          detectorRef.current.update(state, now);
+          outOfViewSinceRef.current ??= now;
+          if (now - outOfViewSinceRef.current > OUT_OF_VIEW_PAUSE_MS) {
+            setBodyPaused(previous => (previous ? previous : true));
+          }
+        }
+      }
+    };
+    rafRef.current = requestAnimationFrame(loop);
+  };
+
+  const recalibrate = () => {
+    readerRef.current.recalibrate();
+    detectorRef.current.reset();
+    setCalibration(0);
+    setPhase('calibrating');
+  };
+
+  const panelStyle = {
+    color: theme.textColor,
+    backgroundColor: 'rgba(2, 8, 12, 0.86)',
+    border: `1px solid ${theme.textColor}2d`,
+  };
+  const buttonStyle = {
+    color: theme.textColor,
+    backgroundColor: `${theme.targetColor}22`,
+    border: `1px solid ${theme.targetColor}bb`,
+  };
+
+  const showSetup = phase !== 'playing';
+
+  return (
+    <div className="relative min-h-screen" data-testid="body-swipe-session">
+      {phase === 'playing' && (
+        <Game
+          {...gameProps}
+          inputMethod="body"
+          bodyGestureSource={gestureSource}
+          bodyPaused={bodyPaused}
+        />
+      )}
+
+      {/* The camera picture stays on this device; it is shown so the player can frame themselves. */}
+      <div
+        className={
+          showSetup
+            ? 'mx-auto mt-6 w-full max-w-sm overflow-hidden rounded-2xl'
+            : 'fixed bottom-3 left-3 z-50 w-28 overflow-hidden rounded-xl sm:w-36'
+        }
+        style={{ border: `1px solid ${theme.textColor}2d`, display: phase === 'intro' || phase === 'stopped' ? 'none' : undefined }}
+      >
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          aria-label="Your camera, shown only on this device"
+          className="block w-full"
+          style={{ transform: 'scaleX(-1)' }}
+        />
+      </div>
+
+      {phase !== 'intro' && phase !== 'stopped' && (
+        <div
+          className="fixed right-3 top-3 z-50 rounded-full px-3 py-1 text-xs"
+          style={panelStyle}
+          role="status"
+        >
+          Camera on · nothing is recorded
+        </div>
+      )}
+
+      {phase === 'playing' && bodyPaused && (
+        <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-sm rounded-xl px-4 py-3 text-center text-sm" style={panelStyle} role="alert">
+          {STATUS_TEXT[status]} The round waits for you.
+        </div>
+      )}
+
+      {showSetup && (
+        <div className="mx-auto mt-4 w-full max-w-sm rounded-2xl p-4" style={panelStyle}>
+          <h2 className="text-lg font-bold">Body Swipe Strike (beta)</h2>
+          {phase === 'intro' && (
+            <>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }}>
+                <li>Prop the phone up and stand 2 to 3 metres back, so your shoulders and hips are in view.</li>
+                <li>Lean or step left and right, jump for up, and squat for down.</li>
+                <li>Clear a safe space around you first. You will move fast.</li>
+                <li>Nothing is recorded or uploaded. The camera turns off when the round ends or you leave.</li>
+              </ul>
+              <button type="button" onClick={() => void startCamera()} className="mt-4 w-full rounded-xl px-3 py-2 text-sm" style={buttonStyle}>
+                Turn on camera
+              </button>
+            </>
+          )}
+          {phase === 'starting' && <p className="mt-2 text-sm">Starting the camera and body tracker…</p>}
+          {phase === 'calibrating' && (
+            <>
+              <p className="mt-2 text-sm">{status === 'ready' || status === 'calibrating' ? 'Stand still for a moment.' : STATUS_TEXT[status]}</p>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: `${theme.textColor}22` }}>
+                <div className="h-full" style={{ width: `${Math.round(calibration * 100)}%`, backgroundColor: theme.targetColor }} />
+              </div>
+            </>
+          )}
+          {phase === 'countdown' && (
+            <>
+              <p className="mt-2 text-3xl font-bold text-center" aria-live="polite">{countdown}</p>
+              <button type="button" onClick={recalibrate} className="mt-2 w-full rounded-xl px-3 py-2 text-sm" style={buttonStyle}>
+                Take the still reading again
+              </button>
+            </>
+          )}
+          {phase === 'stopped' && (
+            <>
+              {message && <p className="mt-2 text-sm">{message}</p>}
+              <button type="button" onClick={() => void startCamera()} className="mt-4 w-full rounded-xl px-3 py-2 text-sm" style={buttonStyle}>
+                Turn on camera again
+              </button>
+            </>
+          )}
+          <button type="button" onClick={gameProps.onMainMenu} className="mt-2 w-full rounded-xl px-3 py-2 text-sm" style={{ ...buttonStyle, backgroundColor: 'transparent' }}>
+            Back to menu
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -4,6 +4,13 @@ import { jungleTheme } from './themes/jungle';
 import { AudioManager } from './components/AudioManager';
 import { StartScreen } from './components/StartScreen';
 import { Game } from './components/Game';
+import { BodySwipeSession } from './components/BodySwipeSession';
+import { bodyModesEnabled } from './config/featureFlags';
+import {
+  loadBodyControlSettings,
+  resolveInputMethodForRound,
+  saveBodyControlSettings,
+} from './utils/ageGate';
 import { EndScreen } from './components/EndScreen';
 import { StatsScreen } from './components/StatsScreen';
 import { AudioToggle } from './components/AudioToggle';
@@ -19,6 +26,8 @@ import {
   CueIntensity,
   SessionOptions,
   SoundTrainingSettings,
+  BodyControlSettings,
+  InputMethod,
 } from './types/game';
 import { resolvePlayableMode } from './utils/gameModes';
 import {
@@ -164,18 +173,22 @@ export const App = () => {
   const [hapticsPreference, setHapticsPreference] = useState<boolean>(loadHapticsPreference);
   const [soundTrainingPreference, setSoundTrainingPreference] =
     useState<SoundTrainingSettings>(loadSoundTrainingSettings);
+  const [bodyControlPreference, setBodyControlPreference] =
+    useState<BodyControlSettings>(loadBodyControlSettings);
   const [activeSessionOptions, setActiveSessionOptions] = useState<{
     lowStimulus: boolean;
     includeRoutine: boolean;
     cueIntensity: CueIntensity;
     hapticsEnabled: boolean;
     soundTraining: SoundTrainingSettings;
+    inputMethod: InputMethod;
   }>({
     lowStimulus: false,
     includeRoutine: false,
     cueIntensity: cueIntensityPreference,
     hapticsEnabled: hapticsPreference,
     soundTraining: soundTrainingPreference,
+    inputMethod: 'touch',
   });
   const [totalRoundsCompleted, setTotalRoundsCompleted] = useState<number>(statsSnapshot.rounds.length);
   const [roundProgressDelta, setRoundProgressDelta] = useState<RoundProgressDelta | null>(null);
@@ -210,6 +223,7 @@ export const App = () => {
           hapticsEnabled: options?.hapticsEnabled ?? hapticsPreference,
           // Bedtime sessions stay calm: no crowd noise, and cues stay on screen.
           soundTraining: DEFAULT_SOUND_TRAINING_SETTINGS,
+          inputMethod: 'touch' as InputMethod,
         }
       : {
           lowStimulus: !!options?.lowStimulus,
@@ -217,6 +231,7 @@ export const App = () => {
           cueIntensity: options?.cueIntensity ?? cueIntensityPreference,
           hapticsEnabled: options?.hapticsEnabled ?? hapticsPreference,
           soundTraining: options?.soundTraining ?? soundTrainingPreference,
+          inputMethod: resolveInputMethodForRound(mode, bodyControlPreference, bodyModesEnabled()),
         };
     if (usesSound(nextSessionOptions.soundTraining)) {
       // Phones only allow sound after a tap, so wake the sound engine inside this one.
@@ -349,6 +364,7 @@ export const App = () => {
       cueIntensity: cueIntensityPreference,
       hapticsEnabled: hapticsPreference,
       soundTraining: soundTrainingPreference,
+      inputMethod: 'touch',
     });
     setGameState('start');
   };
@@ -375,6 +391,11 @@ export const App = () => {
   const handleSoundTrainingPreferenceChange = (nextSettings: SoundTrainingSettings) => {
     setSoundTrainingPreference(nextSettings);
     saveSoundTrainingSettings(nextSettings);
+  };
+
+  const handleBodyControlPreferenceChange = (nextSettings: BodyControlSettings) => {
+    setBodyControlPreference(nextSettings);
+    saveBodyControlSettings(nextSettings);
   };
 
   const handleHapticsPreferenceChange = (nextEnabled: boolean) => {
@@ -432,6 +453,7 @@ export const App = () => {
       cueIntensity: cueIntensityPreference,
       hapticsEnabled: hapticsPreference,
       soundTraining: soundTrainingPreference,
+      inputMethod: 'touch',
     });
     setGameState('start');
     if (typeof window !== 'undefined') {
@@ -618,6 +640,8 @@ export const App = () => {
                 onHapticsEnabledChange={handleHapticsPreferenceChange}
                 soundTraining={soundTrainingPreference}
                 onSoundTrainingChange={handleSoundTrainingPreferenceChange}
+                bodyControl={bodyModesEnabled() ? bodyControlPreference : undefined}
+                onBodyControlChange={handleBodyControlPreferenceChange}
                 onViewStats={handleViewStats}
                 onOpenBenchmarkPage={handleOpenBenchmarkPage}
                 onOpenRunway={handleOpenRunway}
@@ -634,7 +658,23 @@ export const App = () => {
             )}
           </>
         )}
-        {gameState === 'playing' && (
+        {gameState === 'playing' && activeSessionOptions.inputMethod === 'body' && (
+          <BodySwipeSession
+            sensitivity={bodyControlPreference.sensitivity}
+            gameProps={{
+              mode: selectedMode,
+              selectedSport,
+              onGameOver: handleGameOver,
+              onMainMenu: handleMainMenu,
+              lowStimulusMode: activeSessionOptions.lowStimulus,
+              includeBreathingRoutine: activeSessionOptions.includeRoutine,
+              cueIntensity: activeSessionOptions.cueIntensity,
+              hapticsEnabled: activeSessionOptions.hapticsEnabled,
+              soundTraining: activeSessionOptions.soundTraining,
+            }}
+          />
+        )}
+        {gameState === 'playing' && activeSessionOptions.inputMethod !== 'body' && (
           <Game
             mode={selectedMode}
             selectedSport={selectedSport}

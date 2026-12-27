@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
-import { CueIntensity, GameModeType, FirstRunSelection, GameStats, PlayerGoal, PlayerPersona, SessionOptions, SoundTrainingSettings } from '../types/game';
+import { CueIntensity, GameModeType, FirstRunSelection, GameStats, PlayerGoal, PlayerPersona, SessionOptions, SoundTrainingSettings, BodyControlSettings } from '../types/game';
 import { SoundTrainingPanel } from './SoundTrainingPanel';
+import { BodyControlPanel } from './BodyControlPanel';
 import { JungleBackground } from './JungleBackground';
 import { GameModeSelector } from './GameModeSelector';
 import { JungleButton } from './JungleButton';
@@ -49,6 +50,9 @@ interface StartScreenProps {
   onHapticsEnabledChange: (enabled: boolean) => void;
   soundTraining?: SoundTrainingSettings;
   onSoundTrainingChange?: (settings: SoundTrainingSettings) => void;
+  /** Present only when body modes are switched on. */
+  bodyControl?: BodyControlSettings;
+  onBodyControlChange?: (settings: BodyControlSettings) => void;
   onViewStats: () => void;
   onOpenBenchmarkPage: () => void;
   onOpenRunway: () => void;
@@ -130,6 +134,8 @@ export const StartScreen = ({
   onHapticsEnabledChange,
   soundTraining,
   onSoundTrainingChange,
+  bodyControl,
+  onBodyControlChange,
   onViewStats,
   onOpenBenchmarkPage,
   onOpenRunway,
@@ -854,6 +860,9 @@ export const StartScreen = ({
                 </div>
                 {soundTraining && onSoundTrainingChange && (
                   <SoundTrainingPanel settings={soundTraining} onChange={onSoundTrainingChange} />
+                )}
+                {bodyControl && onBodyControlChange && (
+                  <BodyControlPanel settings={bodyControl} onChange={onBodyControlChange} />
                 )}
               </div>
             </div>

@@ -14,12 +14,25 @@ export interface SoundTrainingSettings {
   crowdNoise: CrowdNoiseLevel;
 }
 
+/** How the player answers Swipe Strike cues: a finger swipe, or a body move seen by the camera. */
+export type InputMethod = 'touch' | 'body';
+
+/** Self-reported age group, asked on this device before any camera mode opens. */
+export type AgeGroup = 'under13' | '13to17' | '18plus';
+
+export interface BodyControlSettings {
+  inputMethod: InputMethod;
+  ageGroup: AgeGroup | null;
+  sensitivity: 'low' | 'medium' | 'high';
+}
+
 export interface SessionOptions {
   lowStimulus?: boolean;
   includeRoutine?: boolean;
   cueIntensity?: CueIntensity;
   hapticsEnabled?: boolean;
   soundTraining?: SoundTrainingSettings;
+  inputMethod?: InputMethod;
 }
 
 export type GameModeType =
@@ -125,6 +138,8 @@ export interface GameResult {
   cueStyle?: CueStyle;
   /** Crowd noise level the round actually used. Absent means off. */
   crowdNoise?: CrowdNoiseLevel;
+  /** Body rounds (camera) keep their own personal bests. Absent means touch. */
+  inputMethod?: InputMethod;
 }
 
 // ---------- Persistent stats types ----------
@@ -152,6 +167,8 @@ export interface StoredRound {
     /** Sound-only rounds keep their own personal bests. Absent means visual. */
     cueStyle?: CueStyle;
     crowdNoise?: CrowdNoiseLevel;
+    /** Body rounds keep their own personal bests. Absent means touch. */
+    inputMethod?: InputMethod;
   };
 }
 

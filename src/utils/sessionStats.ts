@@ -70,6 +70,7 @@ const normalizeRound = (rawRound: unknown): StoredRound | null => {
 
   const storedCueStyle: unknown = value.meta?.cueStyle;
   const storedCrowdNoise: unknown = value.meta?.crowdNoise;
+  const storedInputMethod: unknown = value.meta?.inputMethod;
 
   return {
     ts: toNumberOr(value.ts, Date.now()),
@@ -96,6 +97,7 @@ const normalizeRound = (rawRound: unknown): StoredRound | null => {
       ...(isCrowdNoiseLevel(storedCrowdNoise) && storedCrowdNoise !== 'off'
         ? { crowdNoise: storedCrowdNoise }
         : {}),
+      ...(storedInputMethod === 'body' ? { inputMethod: 'body' as const } : {}),
     },
   };
 };
@@ -159,9 +161,13 @@ const trimRounds = (rounds: StoredRound[]): StoredRound[] => {
   return trimmed;
 };
 
+/** Body rounds (camera control) measure a whole-body move, not a finger, so they rank apart. */
+export const isBodyRound = (round: Pick<StoredRound, 'meta'>): boolean =>
+  round.meta?.inputMethod === 'body';
+
 /** Sound-only rounds measure a different thing (reacting to a call, not a sight), so they rank apart. */
 export const isSoundOnlyRound = (round: Pick<StoredRound, 'meta'>): boolean =>
-  round.meta?.cueStyle === 'soundOnly';
+  !isBodyRound(round) && round.meta?.cueStyle === 'soundOnly';
 
 const buildPersonalBestsFrom = (rounds: StoredRound[]): GameStats['pbs'] => {
   const pbs: GameStats['pbs'] = {};
@@ -187,7 +193,11 @@ const buildPersonalBestsFrom = (rounds: StoredRound[]): GameStats['pbs'] => {
 };
 
 const buildPersonalBests = (rounds: StoredRound[]): GameStats['pbs'] =>
-  buildPersonalBestsFrom(rounds.filter(round => !isSoundOnlyRound(round)));
+  buildPersonalBestsFrom(rounds.filter(round => !isSoundOnlyRound(round) && !isBodyRound(round)));
+
+/** Personal bests from body rounds, kept apart from touch bests. */
+export const getBodyPersonalBests = (stats: GameStats): GameStats['pbs'] =>
+  buildPersonalBestsFrom(stats.rounds.filter(round => isBodyRound(round)));
 
 /** Personal bests from sound-only rounds, kept apart from the main bests. */
 export const getSoundOnlyPersonalBests = (stats: GameStats): GameStats['pbs'] =>
@@ -195,9 +205,11 @@ export const getSoundOnlyPersonalBests = (stats: GameStats): GameStats['pbs'] =>
 
 /** The personal best a finished round should be compared with. */
 export const getComparablePersonalBest = (stats: GameStats, result: GameResult) =>
-  result.cueStyle === 'soundOnly'
-    ? getSoundOnlyPersonalBests(stats)[result.mode]
-    : stats.pbs[result.mode];
+  result.inputMethod === 'body'
+    ? getBodyPersonalBests(stats)[result.mode]
+    : result.cueStyle === 'soundOnly'
+      ? getSoundOnlyPersonalBests(stats)[result.mode]
+      : stats.pbs[result.mode];
 
 const roundDedupKey = (round: StoredRound): string =>
   round.clientRoundId ??
@@ -283,6 +295,7 @@ export const recordRound = (result: GameResult, options?: RecordRoundOptions): S
       sleepCorrelationState: readinessMetrics.sleepCheckInCorrelation,
       ...(result.cueStyle && result.cueStyle !== 'visual' ? { cueStyle: result.cueStyle } : {}),
       ...(result.crowdNoise && result.crowdNoise !== 'off' ? { crowdNoise: result.crowdNoise } : {}),
+      ...(result.inputMethod === 'body' ? { inputMethod: 'body' as const } : {}),
     },
   };
 
