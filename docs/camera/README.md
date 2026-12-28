@@ -32,6 +32,7 @@ Each level is separate. A later level is never claimed from an earlier one.
 | Body Reaction Benchmark trials, shared timing judge ([body-reaction-trials.md](body-reaction-trials.md)) | `feat/body-reaction-trials` | yes | yes, 360 tests | after push | no | no | no |
 | Scan Check by head turn in Peripheral Pulse, experimental ([head-scan-check.md](head-scan-check.md)) | `feat/head-scan-check` | yes | yes, 425 tests | after push | no | no | no |
 | Voice commands (roadmap step 7): shared voice interface, fake adapter, tap alternatives, Call It judge, voice lab; microphone off ([voice-commands.md](voice-commands.md)) | `feat/voice-commands` | yes, live microphone disabled | yes, 530 tests, synthetic commands only | after push | no | no | no |
+| Ranked camera competition design: taxonomy, pool key, validator, draft server-written table (not applied) ([../scoring/ranked-camera-competition.md](../scoring/ranked-camera-competition.md)) | `feat/ranked-scoring-design` | design code only, imported by nothing | yes, 545 tests, synthetic data only | after push | no | no | no |
 
 ## Branch map
 
@@ -46,6 +47,7 @@ master (fe1ad7f)
                         └── feat/head-scan-check   Scan Check by head turn (experimental)
                             └── feat/diagnostics-report   Copy report on the diagnostics panel
                                 └── feat/voice-commands   voice interface, Call It, voice lab (mic off)
+                                    └── feat/ranked-scoring-design   ranked design, draft table (not applied)
 ```
 
 Each branch holds the one before it. Merge in this order. CI
@@ -111,7 +113,7 @@ Build-time Vite values. Changing one needs a new build.
 | No phone test of body play | Only automated tests so far | Guy, on a preview with `VITE_ENABLE_BODY_MODES=true` for Preview |
 | Preview switch unknown | The Vercel environment can't be read from here | Guy |
 | Down moves score 200 ms late | GameSpeed scores a body move when it is confirmed, so a squat (held 200 ms) is slower than a lean. Body bests are kept apart, but within body play the down cue is harder | Next build step |
-| Live voice not approved | The microphone stays off by Guy's rule of 12-27; Step 7 is built on a fake adapter and waits on the decision in voice-commands.md section 10. No phone browser can promise local-only recognition today. | Guy |
+| Live voice not approved | Guy picked sound level only on 12-28. Shout on Cue is built on fake levels in the voice lab; the microphone stays off until he reviews it and approves the header change and LIVE_MICROPHONE_APPROVED in writing (voice-commands.md, last section). | Guy |
 
 ## Remaining queue, in order
 
@@ -126,3 +128,8 @@ Build-time Vite values. Changing one needs a new build.
 7. A profile-level age step (needs Guy's yes and a database change).
 8. Voice commands: built with the microphone off (draft pull request). Live
    voice only after Guy's written decision in voice-commands.md section 10.
+9. Ranked play: design ready for review (docs/scoring/). GameSpeed rounds are
+   written by the browser, so nothing here can be ranked until a server path
+   exists and is approved. Body drills stay practice.
+10. Shout on Cue (sound level only): built on fake levels on branch
+    feat/loudness-drill; microphone off. Next is Guy's review in the voice lab.

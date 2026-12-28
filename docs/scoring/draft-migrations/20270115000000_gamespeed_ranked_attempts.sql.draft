@@ -1,0 +1,116 @@
+-- DRAFT FOR REVIEW. NOT APPLIED. NOT IN supabase/.
+-- ranked-design-v1 for GameSpeed. See docs/scoring/ranked-camera-competition.md.
+--
+-- GameSpeed's user_rounds is written by the browser (an RLS insert policy),
+-- so nothing in it can ever be ranked. This adds a separate, server-written
+-- table for ranked attempts. It does not change user_rounds, its policies or
+-- any score. Nothing writes to the new table until a server function exists
+-- (a later, separately approved change), and the switch starts false.
+-- Rollback: 20270115000000_gamespeed_ranked_attempts.rollback.sql.draft
+
+begin;
+
+create table if not exists public.gamespeed_ranked_settings (
+  id boolean primary key default true check (id),
+  ranked_camera_approved boolean not null default false,
+  ranked_touch_approved boolean not null default false,
+  updated_at timestamptz not null default timezone('utc', now())
+);
+insert into public.gamespeed_ranked_settings (id) values (true) on conflict (id) do nothing;
+alter table public.gamespeed_ranked_settings enable row level security;
+revoke all on public.gamespeed_ranked_settings from anon, authenticated;
+
+create table if not exists public.ranked_attempts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  mode text not null check (char_length(mode) between 1 and 64),
+  game_build text not null check (char_length(game_build) between 1 and 64),
+  ruleset_id text not null check (char_length(ruleset_id) between 1 and 64),
+  scoring_version text not null check (char_length(scoring_version) between 1 and 64),
+  input_method text not null check (input_method in
+    ('touch', 'body_camera', 'head_camera', 'voice_level', 'connected_hardware')),
+  measurement_class text not null check (measurement_class in
+    ('camera_estimated', 'connected_hardware', 'local_device', 'unavailable')),
+  difficulty text not null check (char_length(difficulty) between 1 and 32),
+  cue_modality text not null check (cue_modality in ('visual', 'audio', 'visual_audio', 'none')),
+  competition_pool_key text not null check (char_length(competition_pool_key) between 1 and 240),
+  seed text not null check (char_length(seed) between 16 and 128),
+  submission_nonce uuid not null unique,
+  status text not null default 'pending' check (status in ('pending', 'finalized', 'failed')),
+  result_tier text check (result_tier is null or result_tier in ('practice', 'ranked')),
+  score numeric check (score is null or score >= 0),
+  events jsonb,
+  validation_reasons text[],
+  validation_flags text[],
+  created_at timestamptz not null default timezone('utc', now()),
+  expires_at timestamptz not null,
+  submitted_at timestamptz,
+  finalized_at timestamptz,
+  check (expires_at > created_at),
+  -- Class follows input: camera is always an estimate, voice level never ranks.
+  check (
+    (input_method in ('body_camera', 'head_camera') and measurement_class = 'camera_estimated')
+    or (input_method = 'touch' and measurement_class = 'local_device')
+    or (input_method = 'connected_hardware' and measurement_class = 'connected_hardware')
+    or (input_method = 'voice_level' and result_tier is distinct from 'ranked')
+  ),
+  check (status <> 'finalized' or (score is not null and submitted_at is not null and submitted_at <= expires_at))
+);
+
+create index if not exists ranked_attempts_pool_idx
+  on public.ranked_attempts (competition_pool_key, score)
+  where result_tier = 'ranked' and status = 'finalized';
+
+alter table public.ranked_attempts enable row level security;
+revoke all on public.ranked_attempts from anon, authenticated;
+grant select on public.ranked_attempts to authenticated;
+
+drop policy if exists "Users read own ranked attempts" on public.ranked_attempts;
+create policy "Users read own ranked attempts"
+on public.ranked_attempts
+for select
+to authenticated
+using ((select auth.uid()) = user_id);
+-- No insert, update or delete policy: only the server (service role) writes.
+
+create or replace function public.tg_ranked_attempts_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_settings public.gamespeed_ranked_settings%rowtype;
+begin
+  if current_user in ('authenticated', 'anon') then
+    raise exception 'ranked attempts are written by the server' using errcode = '42501';
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.status in ('finalized', 'failed') then
+      raise exception 'closed ranked attempts are immutable' using errcode = '42501';
+    end if;
+    if new.user_id is distinct from old.user_id or new.created_at is distinct from old.created_at
+       or new.seed is distinct from old.seed or new.submission_nonce is distinct from old.submission_nonce
+       or new.competition_pool_key is distinct from old.competition_pool_key
+       or new.expires_at is distinct from old.expires_at then
+      raise exception 'attempt identity is immutable' using errcode = '42501';
+    end if;
+  end if;
+  if new.result_tier = 'ranked' then
+    select * into v_settings from public.gamespeed_ranked_settings where id;
+    if new.input_method in ('body_camera', 'head_camera') and coalesce(v_settings.ranked_camera_approved, false) is not true then
+      raise exception 'ranked camera scores are not approved' using errcode = '42501';
+    end if;
+    if new.input_method = 'touch' and coalesce(v_settings.ranked_touch_approved, false) is not true then
+      raise exception 'ranked touch scores are not approved' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists ranked_attempts_guard on public.ranked_attempts;
+create trigger ranked_attempts_guard
+before insert or update on public.ranked_attempts
+for each row execute function public.tg_ranked_attempts_guard();
+
+commit;
