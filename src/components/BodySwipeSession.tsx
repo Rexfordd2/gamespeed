@@ -2,15 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import type { BodyControlSettings } from '../types/game';
 import { Game, type BodyGestureSource } from './Game';
-import {
-  BodyGesture,
-  LiveMovementStatus,
-  createBodyGestureDetector,
-  createLiveMovementReader,
-  gestureFromKey,
-} from '../input/bodyInput';
-import { disposePoseLandmarker, getPoseLandmarker } from '../input/poseLandmarker';
+import { BodyGesture, LiveMovementStatus, gestureFromKey } from '../input/bodyInput';
+import { disposePoseLandmarker, getPoseLandmarker, nextVideoTimestampMs } from '../input/poseLandmarker';
 import { selectPrimaryPose } from '../input/movementContract';
+import { createMovementEngine } from '../input/movementEngine';
+import {
+  claimCamera,
+  createAdaptiveDetectInterval,
+  createMovementDiagnostics,
+  registerCameraTracks,
+  registerTrackingLoop,
+} from '../input/movementDiagnostics';
+import { MovementDiagnosticsPanel } from './MovementDiagnosticsPanel';
 import { BODY_MODE_HOW_TO, BODY_MODE_NAMES, isBodyMode } from '../input/bodyModes';
 
 type GameComponentProps = Parameters<typeof Game>[0];
@@ -22,7 +25,6 @@ interface BodySwipeSessionProps {
 
 type Phase = 'intro' | 'starting' | 'calibrating' | 'countdown' | 'playing' | 'stopped';
 
-const DETECT_EVERY_MS = 33;
 const COUNTDOWN_SECONDS = 3;
 /** How long the body can be out of view before the round waits for the player. */
 const OUT_OF_VIEW_PAUSE_MS = 300;
@@ -37,6 +39,8 @@ const STATUS_TEXT: Record<LiveMovementStatus, string> = {
 const stopStream = (stream: MediaStream | null) => {
   stream?.getTracks().forEach(track => track.stop());
 };
+
+let ownerCounter = 0;
 
 /**
  * Camera play for Swipe Strike, Reaction Benchmark and Scan check: camera
@@ -55,9 +59,12 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastDetectAtRef = useRef(0);
-  const lastTimestampRef = useRef(0);
-  const readerRef = useRef(createLiveMovementReader({ sensitivity }));
-  const detectorRef = useRef(createBodyGestureDetector());
+  const lastMediaTimeRef = useRef(-1);
+  const engineRef = useRef(createMovementEngine({ sensitivity }));
+  const releasesRef = useRef<Array<() => void>>([]);
+  const diagnosticsRef = useRef(createMovementDiagnostics());
+  const paceRef = useRef(createAdaptiveDetectInterval());
+  const stopForReasonRef = useRef<(reason: string) => void>(() => {});
   const listenersRef = useRef(new Set<(gesture: BodyGesture) => void>());
   const outOfViewSinceRef = useRef<number | null>(null);
   const phaseRef = useRef<Phase>('intro');
@@ -95,6 +102,9 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
     runIdRef.current += 1;
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
+    const releases = releasesRef.current;
+    releasesRef.current = [];
+    releases.forEach(release => release());
     stopStream(streamRef.current);
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -112,17 +122,25 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
 
   // Camera off as soon as the screen is hidden or the page is left.
   useEffect(() => {
+    stopForReasonRef.current = stopForReason;
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         stopForReason('The camera turned off because you left the screen. That round was not saved.');
       }
     };
     const onPageHide = () => stopForReason('The camera turned off.');
+    // Turning the phone changes what left and up look like to the camera.
+    const onOrientation = () => engineRef.current.recalibrate('orientation');
+    const orientation = typeof screen !== 'undefined' ? screen.orientation : undefined;
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('orientationchange', onOrientation);
+    orientation?.addEventListener?.('change', onOrientation);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('orientationchange', onOrientation);
+      orientation?.removeEventListener?.('change', onOrientation);
     };
   }, [stopForReason]);
 
@@ -135,7 +153,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
   );
 
   useEffect(() => {
-    readerRef.current.setSensitivity(sensitivity);
+    engineRef.current.setSensitivity(sensitivity);
   }, [sensitivity]);
 
   // Arrow keys stand in for body moves when testing on a laptop in development.
@@ -165,12 +183,20 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
   }, [countdown, phase, setPhase]);
 
   const startCamera = async () => {
+    // A second tap while starting, or a start while running, does nothing.
+    if (phaseRef.current === 'starting' || streamRef.current) return;
     setMessage(null);
     setPhase('starting');
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
-    readerRef.current = createLiveMovementReader({ sensitivity });
-    detectorRef.current = createBodyGestureDetector();
+    const engine = createMovementEngine({ sensitivity });
+    engineRef.current = engine;
+    const diagnostics = diagnosticsRef.current;
+    const pace = paceRef.current;
+    diagnostics.reset();
+    pace.reset();
+    lastDetectAtRef.current = 0;
+    lastMediaTimeRef.current = -1;
     outOfViewSinceRef.current = null;
     setBodyPaused(false);
     setCountdown(COUNTDOWN_SECONDS);
@@ -187,6 +213,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
         audio: false,
       });
     } catch {
+      if (runId !== runIdRef.current) return;
       setMessage('The camera was not allowed. You can allow it in your browser settings and try again.');
       setPhase('stopped');
       return;
@@ -197,9 +224,24 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
       return;
     }
     streamRef.current = stream;
+    ownerCounter += 1;
+    releasesRef.current.push(
+      claimCamera(`body-session-${ownerCounter}`, () =>
+        stopForReasonRef.current('Another camera screen opened, so this one turned off.'),
+      ),
+      registerCameraTracks(stream),
+    );
+    // The camera can be turned off from outside (another app, a permission change).
+    const onEnded = () =>
+      stopForReasonRef.current('The camera stopped. Another app or a permission change may have turned it off.');
+    for (const track of stream.getTracks()) {
+      track.addEventListener?.('ended', onEnded);
+      releasesRef.current.push(() => track.removeEventListener?.('ended', onEnded));
+    }
     const video = videoRef.current;
     if (!video) {
-      stopStream(stream);
+      shutdown();
+      setPhase('stopped');
       return;
     }
     video.srcObject = stream;
@@ -208,6 +250,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
     } catch {
       // Muted inline video normally plays; frames still arrive if play() rejects.
     }
+    if (runId !== runIdRef.current) return;
     const landmarker = await getPoseLandmarker();
     if (runId !== runIdRef.current) return;
     if (!landmarker) {
@@ -216,24 +259,42 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
       setPhase('stopped');
       return;
     }
+    releasesRef.current.push(registerTrackingLoop());
     setPhase('calibrating');
 
     const loop = (now: number) => {
       if (runId !== runIdRef.current) return;
       rafRef.current = requestAnimationFrame(loop);
-      if (now - lastDetectAtRef.current < DETECT_EVERY_MS) return;
-      if (!video.videoWidth || video.readyState < 2) return;
+      if (now - lastDetectAtRef.current < pace.intervalMs) return;
       lastDetectAtRef.current = now;
-      const timestamp = Math.max(lastTimestampRef.current + 1, Math.round(now));
-      lastTimestampRef.current = timestamp;
+      if (document.visibilityState === 'hidden') {
+        diagnostics.recordSkip('hidden');
+        return;
+      }
+      if (!video.videoWidth || video.readyState < 2) {
+        diagnostics.recordSkip('notReady');
+        return;
+      }
+      if (video.currentTime > 0 && video.currentTime === lastMediaTimeRef.current) {
+        // No new camera frame since the last read.
+        diagnostics.recordSkip('stale');
+        return;
+      }
+      lastMediaTimeRef.current = video.currentTime;
+      diagnostics.recordCameraFrame(now);
+      const startedAt = performance.now();
       let landmarks = null;
       try {
         // With more than one person in view, the closest one is the player.
-        landmarks = selectPrimaryPose(landmarker.detectForVideo(video, timestamp).landmarks);
+        landmarks = selectPrimaryPose(landmarker.detectForVideo(video, nextVideoTimestampMs(now)).landmarks);
       } catch {
-        return;
+        diagnostics.recordSkip('error');
       }
-      const state = readerRef.current.update(landmarks);
+      const duration = performance.now() - startedAt;
+      diagnostics.recordInference(now, duration);
+      diagnostics.setDetectInterval(pace.record(duration));
+      const { state, event } = engine.update(landmarks, now);
+      diagnostics.setEngineStats(engine.getStats());
       setStatus(previous => (previous === state.status ? previous : state.status));
       const currentPhase = phaseRef.current;
 
@@ -251,10 +312,11 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
         if (state.status === 'ready') {
           outOfViewSinceRef.current = null;
           setBodyPaused(previous => (previous ? false : previous));
-          const gesture = detectorRef.current.update(state, now);
-          if (gesture) emit(gesture);
+          if (event) {
+            diagnostics.recordProcessingLatency(performance.now() - now);
+            emit(event.direction);
+          }
         } else {
-          detectorRef.current.update(state, now);
           outOfViewSinceRef.current ??= now;
           if (now - outOfViewSinceRef.current > OUT_OF_VIEW_PAUSE_MS) {
             setBodyPaused(previous => (previous ? previous : true));
@@ -266,11 +328,12 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
   };
 
   const recalibrate = () => {
-    readerRef.current.recalibrate();
-    detectorRef.current.reset();
+    engineRef.current.recalibrate('manual');
     setCalibration(0);
     setPhase('calibrating');
   };
+
+  const readDiagnostics = useCallback(() => diagnosticsRef.current.snapshot(performance.now()), []);
 
   const panelStyle = {
     color: theme.textColor,
@@ -330,6 +393,10 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
           {STATUS_TEXT[status]} The round waits for you.
         </div>
       )}
+
+      <div className="fixed bottom-3 right-3 z-50 max-w-xs" style={{ color: theme.textColor }}>
+        <MovementDiagnosticsPanel read={readDiagnostics} active={phase !== 'intro' && phase !== 'stopped'} />
+      </div>
 
       {showSetup && (
         <div className="mx-auto mt-4 w-full max-w-sm rounded-2xl p-4" style={panelStyle}>

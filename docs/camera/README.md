@@ -1,7 +1,7 @@
 # Camera integration status (GameSpeed)
 
-Last checked: 2026-12-27. Read this first before working on body control.
-Related: [movement contract v1](movement-contract-v1.md),
+Last checked: 2026-12-28. Read this first before working on body control.
+Related: [movement engine v2](movement-contract-v2.md), [movement contract v1](movement-contract-v1.md),
 [decisions](decisions.md), [release gates and device tests](release-gates.md),
 [body modes](../body-modes.md). Vanta keeps the same set of documents in
 `docs/camera/`.
@@ -27,7 +27,8 @@ Each level is separate. A later level is never claimed from an earlier one.
 | Sound cues and crowd noise (touch play, no camera) | `feat/sound-cues` (0f2ce05) | yes | yes, 171 tests | yes | no | no | no |
 | Body Swipe Strike and the age step | `feat/body-swipe-strike` (e8a6648) | yes | yes, 200 tests | yes | no | no | no |
 | Body Reaction Benchmark and Scan check | `feat/body-reaction-benchmark` (68bfd7e) | yes | yes, 212 tests | yes | no | no | no |
-| Movement contract v1, closest-person pick, camera policy header, these docs | `feat/movement-contract-v1` | yes | yes, 229 tests | after push | no | no | no |
+| Movement contract v1, closest-person pick, camera policy header, these docs | `feat/movement-contract-v1` (c2b42dd) | yes | yes, 229 tests | yes | no | no | no |
+| Movement engine v2: body session lifecycle fixes, tracker retry, local diagnostics | `feat/movement-engine-hardening` | yes | see the pull request | after push | no | no | no |
 | Voice cues | on hold: the microphone stays off | no | no | no | no | no | no |
 
 ## Branch map
@@ -38,6 +39,7 @@ master (fe1ad7f)
     └── feat/body-swipe-strike (e8a6648)       age step, body reader, Swipe Strike
         └── feat/body-reaction-benchmark (68bfd7e)   Reaction Benchmark, Scan check
             └── feat/movement-contract-v1      contract v1, fixtures, header, docs
+                └── feat/movement-engine-hardening   engine v2, lifecycle, diagnostics
 ```
 
 Each branch holds the one before it. Merge in this order. CI

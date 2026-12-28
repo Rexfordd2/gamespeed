@@ -71,13 +71,31 @@ async function createLandmarker(startedGeneration: number): Promise<Landmarker |
   }
 }
 
+let lastVideoTimestampMs = 0;
+
+/**
+ * Timestamp for detectForVideo. MediaPipe rejects a timestamp that is not
+ * higher than the last one it saw, and the tracker outlives one session, so
+ * every caller takes its timestamps from this one rising clock.
+ */
+export function nextVideoTimestampMs(nowMs: number): number {
+  const next = Math.max(lastVideoTimestampMs + 1, Math.round(nowMs));
+  lastVideoTimestampMs = next;
+  return next;
+}
+
 /** Starts (once) and returns the live pose tracker, or null when it can't load. */
 export function getPoseLandmarker(): Promise<Landmarker | null> {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (!singleton) {
     const startedGeneration = generation;
     singleton = createLandmarker(startedGeneration).then(landmarker => {
-      if (startedGeneration === generation) instance = landmarker;
+      if (startedGeneration === generation) {
+        instance = landmarker;
+        // A failed load is not kept, so the next start tries again instead of
+        // getting the same null until the mode is closed (weak signal, slow phone).
+        if (!landmarker) singleton = null;
+      }
       return landmarker;
     });
   }
