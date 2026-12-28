@@ -20,6 +20,7 @@ import {
   type GameSpeedVoiceContext,
 } from '../input/voiceTraining';
 import { bodyModeAccess, loadBodyControlSettings } from '../utils/ageGate';
+import { LoudnessLabPanel } from './LoudnessLabPanel';
 
 type Scenario = 'ready' | 'permission_required' | 'permission_denied' | 'unsupported' | 'language_pack';
 
@@ -220,6 +221,7 @@ const VoiceLabInner = () => {
           ))}
         </ul>
       </section>
+      <LoudnessLabPanel />
     </main>
   );
 };
