@@ -15,3 +15,12 @@ export const bodyModesEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_
  */
 export const bodyReactionTrialsEnabled = (): boolean =>
   bodyModesEnabled() && isOn(import.meta.env.VITE_ENABLE_BODY_REACTION_TRIALS);
+
+/**
+ * Scan Check by head turn in Peripheral Pulse (experimental): estimated
+ * head-orientation response training from the existing pose points. Off unless
+ * VITE_ENABLE_HEAD_SCAN_CHECK is "true", and only with body modes on. When off,
+ * a body Peripheral Pulse plays the existing lean-and-jump Scan check.
+ */
+export const headScanCheckEnabled = (): boolean =>
+  bodyModesEnabled() && isOn(import.meta.env.VITE_ENABLE_HEAD_SCAN_CHECK);

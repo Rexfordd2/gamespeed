@@ -334,6 +334,35 @@ describe('body control on the start screen', () => {
     expect(screen.getByText(/Clear a safe space/)).toBeInTheDocument();
   });
 
+  it('with the head Scan Check switch on, a body Peripheral Pulse opens the head-turn setup', async () => {
+    vi.stubEnv('VITE_ENABLE_BODY_MODES', 'true');
+    vi.stubEnv('VITE_ENABLE_HEAD_SCAN_CHECK', 'true');
+    localStorage.setItem(
+      BODY_CONTROL_STORAGE_KEY,
+      JSON.stringify({ inputMethod: 'body', ageGroup: '18plus', sensitivity: 'medium' }),
+    );
+    renderApp();
+    fireEvent.click(getModeStartButton('Owl Vision'));
+    await flushMicrotasks();
+    expect(screen.getByTestId('head-scan-intro')).toBeInTheDocument();
+    expect(screen.getByText(/Scan Check by head turn \(experimental\)/)).toBeInTheDocument();
+    expect(screen.getByText(/does not measure eye gaze, peripheral vision or attention/)).toBeInTheDocument();
+  });
+
+  it('with only body modes on, a body Peripheral Pulse keeps the lean-and-jump Scan check', async () => {
+    vi.stubEnv('VITE_ENABLE_BODY_MODES', 'true');
+    localStorage.setItem(
+      BODY_CONTROL_STORAGE_KEY,
+      JSON.stringify({ inputMethod: 'body', ageGroup: '18plus', sensitivity: 'medium' }),
+    );
+    renderApp();
+    fireEvent.click(getModeStartButton('Owl Vision'));
+    await flushMicrotasks();
+    expect(screen.getByTestId('body-swipe-session')).toBeInTheDocument();
+    expect(screen.queryByTestId('head-scan-intro')).toBeNull();
+    expect(screen.getByText(/Scan check \(beta\)/)).toBeInTheDocument();
+  });
+
   it('keeps body control closed for players under 18', async () => {
     vi.stubEnv('VITE_ENABLE_BODY_MODES', 'true');
     localStorage.setItem(

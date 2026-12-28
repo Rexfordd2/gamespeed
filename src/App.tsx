@@ -5,8 +5,9 @@ import { AudioManager } from './components/AudioManager';
 import { StartScreen } from './components/StartScreen';
 import { Game } from './components/Game';
 import { BodySwipeSession } from './components/BodySwipeSession';
-import { bodyModesEnabled, bodyReactionTrialsEnabled } from './config/featureFlags';
+import { bodyModesEnabled, bodyReactionTrialsEnabled, headScanCheckEnabled } from './config/featureFlags';
 import {
+  bodyModeAccess,
   loadBodyControlSettings,
   resolveInputMethodForRound,
   saveBodyControlSettings,
@@ -662,6 +663,7 @@ export const App = () => {
           <BodySwipeSession
             sensitivity={bodyControlPreference.sensitivity}
             reactionTrials={bodyReactionTrialsEnabled()}
+            headScan={headScanCheckEnabled() && bodyModeAccess(bodyControlPreference.ageGroup).allowed}
             gameProps={{
               mode: selectedMode,
               selectedSport,

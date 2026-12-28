@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTheme } from '../context/ThemeContext';
 import type { Game } from './Game';
 import type { MovementEngineState, MovementEventV2 } from '../input/movementEngine';
+import type { PoseLandmarkLike } from '../input/bodyInput';
 import { createReactionSession, type ReactionSessionSnapshot } from '../input/reactionSession';
 import type { TrialDirection, TrialKind, TrialOutcome } from '../input/reactionTrial';
 import {
@@ -24,6 +25,11 @@ export type TrialCameraFrame = {
   mediaTimeS: number | null;
   state: MovementEngineState | null;
   event: MovementEventV2 | null;
+  /**
+   * The pose points of this read, for Scan Check's head reading. Passed on in
+   * memory for this frame only; never stored or sent.
+   */
+  landmarks?: readonly PoseLandmarkLike[] | null;
 };
 
 type GameComponentProps = Parameters<typeof Game>[0];

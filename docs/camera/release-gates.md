@@ -37,6 +37,15 @@ Each gate is checked by a person and written down with the date.
 | Body bests show apart from touch bests | | | |
 | Sound cues play in time with targets (touch play) | | | |
 | The phone stays smooth for a full round | | | |
+| Head Scan Check switch on: Owl Vision body play opens the head-turn setup | | | |
+| Head Scan Check: with `?movementDiagnostics=1`, the turn value stays near 0 standing still | | | |
+| Head Scan Check: a comfortable turn each way registers as that side at medium | | | |
+| Head Scan Check: turning the shoulders shows Shoulders turned, not a correct turn | | | |
+| Head Scan Check: stepping sideways shows Body moved | | | |
+| Head Scan Check: with glasses, a hat, and hair over the ears (note which fail) | | | |
+| Head Scan Check: the left and right tones can be told apart from the phone speaker | | | |
+| Head Scan Check: Pause, Resume and Exit work; Exit turns the camera light off | | | |
+| Head Scan Check: the summary shows at the end and nothing appears in history | | | |
 
 ## Gate 3: merge
 

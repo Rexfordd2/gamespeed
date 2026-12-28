@@ -18,6 +18,10 @@ import { BODY_MODE_HOW_TO, BODY_MODE_NAMES, isBodyMode } from '../input/bodyMode
 import type { TrialKind } from '../input/reactionTrial';
 import { BODY_TRIAL_KIND_NAMES } from '../input/bodyReactionTrials';
 import { BodyReactionTrials, type TrialCameraFrame } from './BodyReactionTrials';
+import { HeadScanCheck, HeadScanSummaryCard } from './HeadScanCheck';
+import { DEFAULT_HEAD_SCAN_OPTIONS, HEAD_SCAN_PRIVACY, type HeadScanOptions, type HeadScanRoundResult } from '../input/headScanCheck';
+import type { HeadSensitivity } from '../input/headOrientation';
+import type { CueStyle } from '../types/game';
 
 type GameComponentProps = Parameters<typeof Game>[0];
 
@@ -26,9 +30,22 @@ interface BodySwipeSessionProps {
   sensitivity: BodyControlSettings['sensitivity'];
   /** Reaction Benchmark only: play the camera-estimated simple or choice trials instead of the touch round. */
   reactionTrials?: boolean;
+  /** Peripheral Pulse only: play the experimental Scan Check by head turn instead of the lean-and-jump Scan check. */
+  headScan?: boolean;
 }
 
-type Phase = 'intro' | 'starting' | 'calibrating' | 'countdown' | 'playing' | 'stopped';
+type Phase = 'intro' | 'starting' | 'calibrating' | 'countdown' | 'playing' | 'summary' | 'stopped';
+
+const HEAD_CUE_STYLES: Array<[CueStyle, string]> = [
+  ['visual', 'Visual only'],
+  ['soundAndVisual', 'Sound and visual'],
+  ['soundOnly', 'Sound only'],
+];
+const HEAD_SENSITIVITIES: Array<[HeadSensitivity, string]> = [
+  ['low', 'Bigger turn'],
+  ['medium', 'Medium'],
+  ['high', 'Smaller turn'],
+];
 
 const COUNTDOWN_SECONDS = 3;
 /** How long the body can be out of view before the round waits for the player. */
@@ -56,15 +73,23 @@ let ownerCounter = 0;
  * points and dropped. The camera stops when the round ends, the player leaves,
  * or the screen is hidden.
  */
-export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = false }: BodySwipeSessionProps) => {
+export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = false, headScan = false }: BodySwipeSessionProps) => {
   const { theme } = useTheme();
   const bodyMode = gameProps.mode && isBodyMode(gameProps.mode) ? gameProps.mode : 'swipeStrike';
   const trialMode = reactionTrials && bodyMode === 'reactionBenchmark';
-  const trialModeRef = useRef(trialMode);
-  trialModeRef.current = trialMode;
+  const headMode = headScan && bodyMode === 'peripheralPulse';
+  /** Both trial screens need every animation frame and skip the countdown. */
+  const trialModeRef = useRef(trialMode || headMode);
+  trialModeRef.current = trialMode || headMode;
   const [trialKind, setTrialKind] = useState<TrialKind>('simple');
+  const [headOptions, setHeadOptions] = useState<HeadScanOptions>(() => ({
+    ...DEFAULT_HEAD_SCAN_OPTIONS,
+    cueStyle: gameProps.soundTraining?.cueStyle ?? DEFAULT_HEAD_SCAN_OPTIONS.cueStyle,
+    sensitivity,
+  }));
+  const [headResults, setHeadResults] = useState<readonly HeadScanRoundResult[] | null>(null);
   const frameListenersRef = useRef(new Set<(frame: TrialCameraFrame) => void>());
-  const modeName = BODY_MODE_NAMES[bodyMode];
+  const modeName = headMode ? 'Scan Check by head turn' : BODY_MODE_NAMES[bodyMode];
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -352,7 +377,8 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
 
       if (currentPhase === 'playing' && trialModeRef.current) {
         if (event) diagnostics.recordProcessingLatency(performance.now() - now);
-        emitFrame({ nowMs: now, mediaTimeS: video.currentTime, state, event });
+        // The points go to the head reading on this frame only and are not kept.
+        emitFrame({ nowMs: now, mediaTimeS: video.currentTime, state, event, landmarks });
         return;
       }
 
@@ -391,6 +417,20 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
     gameProps.onMainMenu();
   }, [gameProps, shutdown]);
 
+  const finishHeadScan = useCallback(
+    (results: readonly HeadScanRoundResult[]) => {
+      shutdown();
+      setHeadResults(results);
+      setPhase('summary');
+    },
+    [setPhase, shutdown],
+  );
+
+  const playHeadScanAgain = () => {
+    setHeadResults(null);
+    setPhase('intro');
+  };
+
   const readDiagnostics = useCallback(() => diagnosticsRef.current.snapshot(performance.now()), []);
 
   const panelStyle = {
@@ -404,7 +444,8 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
     border: `1px solid ${theme.targetColor}bb`,
   };
 
-  const showSetup = phase !== 'playing';
+  const showSetup = phase !== 'playing' && phase !== 'summary';
+  const cameraHidden = phase === 'intro' || phase === 'stopped' || phase === 'summary';
 
   return (
     <div className="relative min-h-screen" data-testid="body-swipe-session">
@@ -419,7 +460,20 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
           onFinished={shutdown}
         />
       )}
-      {phase === 'playing' && !trialMode && (
+      {phase === 'playing' && headMode && (
+        <HeadScanCheck
+          options={headOptions}
+          subscribeFrames={subscribeFrames}
+          readMediaTimeS={readMediaTimeS}
+          onRecalibrate={recalibrateInTrials}
+          onExit={exitTrials}
+          onFinished={finishHeadScan}
+        />
+      )}
+      {phase === 'summary' && headResults && (
+        <HeadScanSummaryCard results={headResults} onPlayAgain={playHeadScanAgain} onMainMenu={gameProps.onMainMenu} />
+      )}
+      {phase === 'playing' && !trialMode && !headMode && (
         <Game
           {...gameProps}
           inputMethod="body"
@@ -435,7 +489,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
             ? 'mx-auto mt-6 w-full max-w-sm overflow-hidden rounded-2xl'
             : 'fixed bottom-3 left-3 z-50 w-28 overflow-hidden rounded-xl sm:w-36'
         }
-        style={{ border: `1px solid ${theme.textColor}2d`, display: phase === 'intro' || phase === 'stopped' ? 'none' : undefined }}
+        style={{ border: `1px solid ${theme.textColor}2d`, display: cameraHidden ? 'none' : undefined }}
       >
         <video
           ref={videoRef}
@@ -447,7 +501,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
         />
       </div>
 
-      {phase !== 'intro' && phase !== 'stopped' && (
+      {!cameraHidden && (
         <div
           className="fixed right-3 top-3 z-50 rounded-full px-3 py-1 text-xs"
           style={panelStyle}
@@ -457,20 +511,90 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
         </div>
       )}
 
-      {phase === 'playing' && !trialMode && bodyPaused && (
+      {phase === 'playing' && !trialMode && !headMode && bodyPaused && (
         <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-sm rounded-xl px-4 py-3 text-center text-sm" style={panelStyle} role="alert">
           {STATUS_TEXT[status]} The round waits for you.
         </div>
       )}
 
       <div className="fixed bottom-3 right-3 z-50 max-w-xs" style={{ color: theme.textColor }}>
-        <MovementDiagnosticsPanel read={readDiagnostics} active={phase !== 'intro' && phase !== 'stopped'} />
+        <MovementDiagnosticsPanel read={readDiagnostics} active={!cameraHidden} />
       </div>
 
       {showSetup && (
         <div className="mx-auto mt-4 w-full max-w-sm rounded-2xl p-4" style={panelStyle}>
-          <h2 className="text-lg font-bold">{modeName} (beta)</h2>
-          {phase === 'intro' && (
+          <h2 className="text-lg font-bold">{modeName} ({headMode ? 'experimental' : 'beta'})</h2>
+          {phase === 'intro' && headMode && (
+            <>
+              <p className="mt-2 text-xs uppercase tracking-[0.14em] opacity-70">Estimated head-orientation response training</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }} data-testid="head-scan-intro">
+                <li>For players 18 or over. You set your age group on this device before choosing camera control.</li>
+                <li>Clear a safe space around you. You will stay in place, but keep away from walls, furniture and other people.</li>
+                <li>Prop the phone up at about chest height and stand about 2 metres back, so your head and shoulders are clearly in view.</li>
+                <li>Face the phone. After a random wait an arrow shows on the left or right. Turn your head toward it, then face the phone again.</li>
+                <li>A comfortable turn is enough. Never force your neck. Keep your shoulders and feet still: only the head turn counts.</li>
+                <li>Pause or Exit at any time. Scoring stops whenever your head points are not clearly in view.</li>
+                <li>This estimates which way your head turned. It does not measure eye gaze, peripheral vision or attention.</li>
+                <li>{HEAD_SCAN_PRIVACY} Results show at the end and are not saved.</li>
+              </ul>
+              <fieldset className="mt-3">
+                <legend className="text-xs uppercase tracking-[0.14em] opacity-70">Cue</legend>
+                <div role="radiogroup" aria-label="Cue" className="mt-1 grid grid-cols-3 gap-1">
+                  {HEAD_CUE_STYLES.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={headOptions.cueStyle === value}
+                      onClick={() => setHeadOptions(options => ({ ...options, cueStyle: value }))}
+                      className="rounded-xl px-2 py-2 text-xs"
+                      style={{ ...buttonStyle, opacity: headOptions.cueStyle === value ? 1 : 0.6 }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="mt-3">
+                <legend className="text-xs uppercase tracking-[0.14em] opacity-70">Turn needed</legend>
+                <div role="radiogroup" aria-label="Turn needed" className="mt-1 grid grid-cols-3 gap-1">
+                  {HEAD_SENSITIVITIES.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={headOptions.sensitivity === value}
+                      onClick={() => setHeadOptions(options => ({ ...options, sensitivity: value }))}
+                      className="rounded-xl px-2 py-2 text-xs"
+                      style={{ ...buttonStyle, opacity: headOptions.sensitivity === value ? 1 : 0.6 }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="mt-3 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={headOptions.practice}
+                  onChange={event => setHeadOptions(options => ({ ...options, practice: event.target.checked }))}
+                />
+                Three practice cues first (not counted)
+              </label>
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={headOptions.increasingDifficulty}
+                  onChange={event => setHeadOptions(options => ({ ...options, increasingDifficulty: event.target.checked }))}
+                />
+                Harder as it goes (smaller arrows nearer the edge)
+              </label>
+              <button type="button" onClick={() => void startCamera()} className="mt-4 w-full rounded-xl px-3 py-2 text-sm" style={buttonStyle}>
+                Turn on camera
+              </button>
+            </>
+          )}
+          {phase === 'intro' && !headMode && (
             <>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }}>
                 <li>Prop the phone up and stand 2 to 3 metres back, so your shoulders and hips are in view.</li>
