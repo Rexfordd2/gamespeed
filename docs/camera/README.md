@@ -113,7 +113,7 @@ Build-time Vite values. Changing one needs a new build.
 | No phone test of body play | Only automated tests so far | Guy, on a preview with `VITE_ENABLE_BODY_MODES=true` for Preview |
 | Preview switch unknown | The Vercel environment can't be read from here | Guy |
 | Down moves score 200 ms late | GameSpeed scores a body move when it is confirmed, so a squat (held 200 ms) is slower than a lean. Body bests are kept apart, but within body play the down cue is harder | Next build step |
-| Live voice not approved | The microphone stays off by Guy's rule of 12-27; Step 7 is built on a fake adapter and waits on the decision in voice-commands.md section 10. No phone browser can promise local-only recognition today. | Guy |
+| Live voice not approved | Guy picked sound level only on 12-28. Shout on Cue is built on fake levels in the voice lab; the microphone stays off until he reviews it and approves the header change and LIVE_MICROPHONE_APPROVED in writing (voice-commands.md, last section). | Guy |
 
 ## Remaining queue, in order
 
@@ -131,3 +131,5 @@ Build-time Vite values. Changing one needs a new build.
 9. Ranked play: design ready for review (docs/scoring/). GameSpeed rounds are
    written by the browser, so nothing here can be ranked until a server path
    exists and is approved. Body drills stay practice.
+10. Shout on Cue (sound level only): built on fake levels on branch
+    feat/loudness-drill; microphone off. Next is Guy's review in the voice lab.

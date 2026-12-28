@@ -18,7 +18,7 @@
  * sees a frame, and it is never subtracted, so times are labelled
  * "sound-level-estimated" and are not reaction times.
  *
- * The same file lives in Vanta (src/lib/voice/sound-level.ts). Keep them identical.
+ * The same file lives in both apps (GameSpeed src/input/soundLevel.ts, Vanta src/lib/voice/sound-level.ts). Keep them identical.
  */
 
 export const LOUDNESS_VERSION = "loudness-v1";

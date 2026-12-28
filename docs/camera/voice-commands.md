@@ -400,3 +400,8 @@ Still needed before any live sound level, each in Guy's written words:
    frame, samples dropped straight away, stream stopped when the drill ends.
    It uses only browser built-ins, so no new dependency.
 4. A phone test of the margin, hold time and noisy-room limit.
+
+Finding while building this: Vanta's existing capture helper
+(`src/lib/capture/media-recorder.ts`) can ask for audio when a caller passes
+`includeAudio: true`. No caller does today, and `microphone=()` blocks it
+anyway. Any live sound-level work should keep it that way.
