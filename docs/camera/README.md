@@ -31,7 +31,7 @@ Each level is separate. A later level is never claimed from an earlier one.
 | Movement engine v2: body session lifecycle fixes, tracker retry, local diagnostics | `feat/movement-engine-hardening` (03d536c) | yes | yes, 272 tests | yes | no | no | no |
 | Body Reaction Benchmark trials, shared timing judge ([body-reaction-trials.md](body-reaction-trials.md)) | `feat/body-reaction-trials` | yes | yes, 360 tests | after push | no | no | no |
 | Scan Check by head turn in Peripheral Pulse, experimental ([head-scan-check.md](head-scan-check.md)) | `feat/head-scan-check` | yes | yes, 425 tests | after push | no | no | no |
-| Voice cues | on hold: the microphone stays off | no | no | no | no | no | no |
+| Voice commands (roadmap step 7): shared voice interface, fake adapter, tap alternatives, Call It judge, voice lab; microphone off ([voice-commands.md](voice-commands.md)) | `feat/voice-commands` | yes, live microphone disabled | yes, 530 tests, synthetic commands only | after push | no | no | no |
 
 ## Branch map
 
@@ -44,6 +44,8 @@ master (fe1ad7f)
                 └── feat/movement-engine-hardening   engine v2, lifecycle, diagnostics
                     └── feat/body-reaction-trials   simple and choice body trials, timing judge
                         └── feat/head-scan-check   Scan Check by head turn (experimental)
+                            └── feat/diagnostics-report   Copy report on the diagnostics panel
+                                └── feat/voice-commands   voice interface, Call It, voice lab (mic off)
 ```
 
 Each branch holds the one before it. Merge in this order. CI
@@ -63,6 +65,8 @@ Build-time Vite values. Changing one needs a new build.
 | `VITE_ENABLE_BODY_MODES` | off | every body (camera) mode. On only when the value is exactly `true` (any case, spaces trimmed). Unlike Vanta, `1` does not turn it on |
 | `VITE_ENABLE_BODY_REACTION_TRIALS` | off (added on `feat/body-reaction-trials`) | simple and choice trials for a body Reaction Benchmark; needs body modes too |
 | `VITE_ENABLE_HEAD_SCAN_CHECK` | off (added on `feat/head-scan-check`) | experimental Scan Check by head turn for a body Peripheral Pulse; needs body modes too. Keep off in production until it passes phone tests |
+| `VITE_ENABLE_VOICE_LAB` | off (added on `feat/voice-commands`) | the preview voice lab at `?view=voice-lab`, adults only; fake adapter, never the microphone |
+| `VITE_ENABLE_VOICE_COMMANDS` | off (added on `feat/voice-commands`) | reserved for live voice; does nothing while `LIVE_MICROPHONE_APPROVED` is false |
 | `VITE_LANDING_EXPERIMENT_VARIANT` | unset | landing page test, not camera |
 | `VITE_APP_ENV` | unset | environment label, not camera |
 
@@ -107,7 +111,7 @@ Build-time Vite values. Changing one needs a new build.
 | No phone test of body play | Only automated tests so far | Guy, on a preview with `VITE_ENABLE_BODY_MODES=true` for Preview |
 | Preview switch unknown | The Vercel environment can't be read from here | Guy |
 | Down moves score 200 ms late | GameSpeed scores a body move when it is confirmed, so a squat (held 200 ms) is slower than a lean. Body bests are kept apart, but within body play the down cue is harder | Next build step |
-| Voice cues on hold | The microphone stays off by Guy's rule of 12-27 | Guy |
+| Live voice not approved | The microphone stays off by Guy's rule of 12-27; Step 7 is built on a fake adapter and waits on the decision in voice-commands.md section 10. No phone browser can promise local-only recognition today. | Guy |
 
 ## Remaining queue, in order
 
@@ -120,4 +124,5 @@ Build-time Vite values. Changing one needs a new build.
 5. Time body moves from their start (contract `atMs`) so down cues aren't slower.
 6. A slow-phone guard for body play.
 7. A profile-level age step (needs Guy's yes and a database change).
-8. Voice cues, only if Guy lifts the microphone rule.
+8. Voice commands: built with the microphone off (draft pull request). Live
+   voice only after Guy's written decision in voice-commands.md section 10.

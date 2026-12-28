@@ -46,6 +46,10 @@ Each gate is checked by a person and written down with the date.
 | Head Scan Check: the left and right tones can be told apart from the phone speaker | | | |
 | Head Scan Check: Pause, Resume and Exit work; Exit turns the camera light off | | | |
 | Head Scan Check: the summary shows at the end and nothing appears in history | | | |
+| Voice lab (lab switch on): opens for adults only; never shows a microphone prompt | | | |
+| Voice lab: every command has a tap button; Stop and Cancel ask for a tap on Confirm | | | |
+| Voice lab, Call It: tap answers score right or wrong; the summary says speech-estimated | | | |
+| Live voice: not testable until Guy approves it (voice-commands.md section 10) | | | |
 
 ## Gate 3: merge
 

@@ -24,3 +24,18 @@ export const bodyReactionTrialsEnabled = (): boolean =>
  */
 export const headScanCheckEnabled = (): boolean =>
   bodyModesEnabled() && isOn(import.meta.env.VITE_ENABLE_HEAD_SCAN_CHECK);
+
+/**
+ * Voice lab (preview only): open with ?view=voice-lab. Voice commands and the
+ * Call It drill are tried with tapped or typed phrases through the mock
+ * adapter; the microphone is never used. Off unless VITE_ENABLE_VOICE_LAB is
+ * "true".
+ */
+export const voiceLabEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_VOICE_LAB);
+
+/**
+ * Live voice commands. Reserved: even when "true", the browser adapter stays
+ * off until LIVE_MICROPHONE_APPROVED is changed in a reviewed pull request and
+ * the microphone Permissions-Policy is changed for previews.
+ */
+export const voiceCommandsEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_VOICE_COMMANDS);
