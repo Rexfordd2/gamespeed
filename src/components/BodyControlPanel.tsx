@@ -1,6 +1,6 @@
 import { useTheme } from '../context/ThemeContext';
 import type { AgeGroup, BodyControlSettings, InputMethod } from '../types/game';
-import { AGE_GROUP_LABELS, bodyModeAccess } from '../utils/ageGate';
+import { AGE_GROUP_LABELS, bodyModeAccess, canChooseAgeGroup } from '../utils/ageGate';
 
 interface BodyControlPanelProps {
   settings: BodyControlSettings;
@@ -37,6 +37,7 @@ export const BodyControlPanel = ({ settings, onChange }: BodyControlPanelProps) 
   };
 
   const chooseAge = (ageGroup: AgeGroup) => {
+    if (!canChooseAgeGroup(settings.ageGroup, ageGroup)) return;
     const allowed = bodyModeAccess(ageGroup).allowed;
     onChange({ ...settings, ageGroup, inputMethod: allowed ? settings.inputMethod : 'touch' });
   };
@@ -75,14 +76,16 @@ export const BodyControlPanel = ({ settings, onChange }: BodyControlPanelProps) 
       <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Your age group">
         {AGE_ORDER.map(group => {
           const isActive = settings.ageGroup === group;
+          const locked = !canChooseAgeGroup(settings.ageGroup, group);
           return (
             <button
               key={group}
               type="button"
               aria-pressed={isActive}
+              disabled={locked}
               onClick={() => chooseAge(group)}
               className="rounded-xl px-3 py-2 text-sm text-left"
-              style={optionStyle(isActive)}
+              style={optionStyle(isActive, locked)}
             >
               {AGE_GROUP_LABELS[group]}
             </button>

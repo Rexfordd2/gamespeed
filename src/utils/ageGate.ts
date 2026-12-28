@@ -54,6 +54,17 @@ export const bodyModeAccess = (ageGroup: AgeGroup | null | undefined): BodyModeA
   };
 };
 
+/**
+ * Once an under-18 age group has been picked on this device, the age step stays
+ * under 18: the adult option can't be chosen afterwards. Moving between the two
+ * under-18 groups is fine. This is a device-level latch, not proof of age; a
+ * profile-level age check still needs a database change.
+ */
+export const canChooseAgeGroup = (
+  current: AgeGroup | null | undefined,
+  next: AgeGroup,
+): boolean => !(next === '18plus' && (current === 'under13' || current === '13to17'));
+
 export const normalizeBodyControlSettings = (value: unknown): BodyControlSettings => {
   if (typeof value !== 'object' || value === null) return { ...DEFAULT_BODY_CONTROL_SETTINGS };
   const raw = value as Partial<BodyControlSettings>;
