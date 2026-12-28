@@ -518,7 +518,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
       )}
 
       <div className="fixed bottom-3 right-3 z-50 max-w-xs" style={{ color: theme.textColor }}>
-        <MovementDiagnosticsPanel read={readDiagnostics} active={!cameraHidden} />
+        <MovementDiagnosticsPanel read={readDiagnostics} active={!cameraHidden} feature={headMode ? modeName : `${modeName} (${bodyMode})`} />
       </div>
 
       {showSetup && (

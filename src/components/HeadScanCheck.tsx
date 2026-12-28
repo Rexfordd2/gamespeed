@@ -16,7 +16,8 @@ import {
   type HeadScanRoundResult,
   type HeadScanSnapshot,
 } from '../input/headScanCheck';
-import { isMovementDiagnosticsAllowed } from './MovementDiagnosticsPanel';
+import { isMovementDiagnosticsAllowed, setDiagnosticsReportExtra } from './MovementDiagnosticsPanel';
+import { createHeadDiagnosticsLog } from '../input/headScanDiagnostics';
 import { playSoundCue } from '../utils/soundCues';
 
 interface HeadScanCheckProps {
@@ -75,6 +76,12 @@ export const HeadScanCheck = ({
   const [headView, setHeadView] = useState<HeadScanSnapshot['head'] | null>(null);
   const presentingRef = useRef(false);
   const finishedRef = useRef(false);
+  const headLog = useMemo(() => createHeadDiagnosticsLog(), []);
+
+  useEffect(() => {
+    if (!diagnostics) return undefined;
+    return setDiagnosticsReportExtra(() => headLog.lines(options.sensitivity));
+  }, [diagnostics, headLog, options.sensitivity]);
 
   const update = useCallback((next: HeadScanSnapshot) => {
     setSnap(previous =>
@@ -89,9 +96,12 @@ export const HeadScanCheck = ({
       subscribeFrames(frame => {
         const next = session.frame(toHeadScanFrame(frame));
         update(next);
-        if (diagnostics && frame.state) setHeadView(next.head);
+        if (diagnostics && frame.state) {
+          setHeadView(next.head);
+          headLog.add(next.head, next.phase);
+        }
       }),
-    [diagnostics, session, subscribeFrames, update],
+    [diagnostics, headLog, session, subscribeFrames, update],
   );
 
   // The cue time is the animation frame that first draws it (and starts its tone).
