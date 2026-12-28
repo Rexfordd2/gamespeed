@@ -4,6 +4,7 @@ import { isCrowdNoiseLevel, isCueStyle } from './soundCues';
 import { loadRunwayAnalytics } from './runwayStats';
 import { loadSleepCheckIns } from './sleepCheckIn';
 import { deriveReadinessMetrics } from './readinessMetrics';
+import { bodyBestGroupKey, bodyBestGroupLabel, normalizeBodyTrialRecord } from '../input/bodyReactionTrials';
 
 const STORAGE_KEY = 'gamespeed_stats_v1';
 const MAX_ROUNDS_PER_MODE = 20;
@@ -71,6 +72,7 @@ const normalizeRound = (rawRound: unknown): StoredRound | null => {
   const storedCueStyle: unknown = value.meta?.cueStyle;
   const storedCrowdNoise: unknown = value.meta?.crowdNoise;
   const storedInputMethod: unknown = value.meta?.inputMethod;
+  const storedBodyTrial = storedInputMethod === 'body' ? normalizeBodyTrialRecord(value.meta?.bodyTrial) : null;
 
   return {
     ts: toNumberOr(value.ts, Date.now()),
@@ -98,6 +100,7 @@ const normalizeRound = (rawRound: unknown): StoredRound | null => {
         ? { crowdNoise: storedCrowdNoise }
         : {}),
       ...(storedInputMethod === 'body' ? { inputMethod: 'body' as const } : {}),
+      ...(storedBodyTrial ? { bodyTrial: storedBodyTrial } : {}),
     },
   };
 };
@@ -195,9 +198,42 @@ const buildPersonalBestsFrom = (rounds: StoredRound[]): GameStats['pbs'] => {
 const buildPersonalBests = (rounds: StoredRound[]): GameStats['pbs'] =>
   buildPersonalBestsFrom(rounds.filter(round => !isSoundOnlyRound(round) && !isBodyRound(round)));
 
-/** Personal bests from body rounds, kept apart from touch bests. */
-export const getBodyPersonalBests = (stats: GameStats): GameStats['pbs'] =>
-  buildPersonalBestsFrom(stats.rounds.filter(round => isBodyRound(round)));
+/**
+ * Personal bests from body rounds, kept apart from touch bests. With a group key
+ * (see bodyBestGroupKey) only rounds of the same trial kind and cue style count.
+ */
+export const getBodyPersonalBests = (stats: GameStats, groupKey?: string): GameStats['pbs'] =>
+  buildPersonalBestsFrom(
+    stats.rounds.filter(round => isBodyRound(round) && (groupKey === undefined || bodyBestGroupKey(round) === groupKey)),
+  );
+
+export type BodyBestGroup = {
+  key: string;
+  label: string;
+  rounds: number;
+  /** Lowest camera-estimated median across the group's rounds. */
+  bestMedianMs: number | null;
+  /** Fastest single valid response across the group's rounds (trial rounds only). */
+  bestSingleMs: number | null;
+};
+
+/** Body Reaction Benchmark bests, one per trial kind and cue style. */
+export const getBodyBestGroups = (stats: GameStats): BodyBestGroup[] => {
+  const groups = new Map<string, BodyBestGroup>();
+  for (const round of stats.rounds) {
+    if (!isBodyRound(round) || round.mode !== 'reactionBenchmark') continue;
+    const key = bodyBestGroupKey(round);
+    const group = groups.get(key) ?? { key, label: bodyBestGroupLabel(key), rounds: 0, bestMedianMs: null, bestSingleMs: null };
+    group.rounds += 1;
+    if (round.medianReactionTimeMs !== undefined) {
+      group.bestMedianMs = group.bestMedianMs === null ? round.medianReactionTimeMs : Math.min(group.bestMedianMs, round.medianReactionTimeMs);
+    }
+    const single = round.meta?.bodyTrial?.bestMs ?? null;
+    if (single !== null) group.bestSingleMs = group.bestSingleMs === null ? single : Math.min(group.bestSingleMs, single);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));
+};
 
 /** Personal bests from sound-only rounds, kept apart from the main bests. */
 export const getSoundOnlyPersonalBests = (stats: GameStats): GameStats['pbs'] =>
@@ -206,7 +242,10 @@ export const getSoundOnlyPersonalBests = (stats: GameStats): GameStats['pbs'] =>
 /** The personal best a finished round should be compared with. */
 export const getComparablePersonalBest = (stats: GameStats, result: GameResult) =>
   result.inputMethod === 'body'
-    ? getBodyPersonalBests(stats)[result.mode]
+    ? getBodyPersonalBests(
+        stats,
+        bodyBestGroupKey({ mode: result.mode, meta: { cueStyle: result.cueStyle, bodyTrial: result.bodyTrial } }),
+      )[result.mode]
     : result.cueStyle === 'soundOnly'
       ? getSoundOnlyPersonalBests(stats)[result.mode]
       : stats.pbs[result.mode];
@@ -296,6 +335,7 @@ export const recordRound = (result: GameResult, options?: RecordRoundOptions): S
       ...(result.cueStyle && result.cueStyle !== 'visual' ? { cueStyle: result.cueStyle } : {}),
       ...(result.crowdNoise && result.crowdNoise !== 'off' ? { crowdNoise: result.crowdNoise } : {}),
       ...(result.inputMethod === 'body' ? { inputMethod: 'body' as const } : {}),
+      ...(result.inputMethod === 'body' && result.bodyTrial ? { bodyTrial: result.bodyTrial } : {}),
     },
   };
 

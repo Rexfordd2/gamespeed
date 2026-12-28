@@ -20,6 +20,15 @@ Each gate is checked by a person and written down with the date.
 | Still reading finishes standing 6 to 8 feet back | | | |
 | Swipe Strike: lean left and right, jump and squat each hit once | | | |
 | Reaction Benchmark: any move hits; moving before the target is a miss | | | |
+| Trials switch on: Simple and Choice show in the body intro | | | |
+| Cues are readable from 2 to 3 metres | | | |
+| Choice: step left, step right and jump each register as the cue's direction | | | |
+| Moving during the wait, or leaning into the cue, shows Too early | | | |
+| Stepping out of view after the cue shows Lost you; the round is not timed | | | |
+| Sound + visual and Sound only play the cue sound with the cue | | | |
+| End screen body card shows every count and the camera-estimated label | | | |
+| Stats: body bests appear under Body Reaction Benchmark; touch bests unchanged | | | |
+| Body times feel plausible next to a stopwatch video (no accuracy claim) | | | |
 | Scan check: lean toward the side target; squat or jump for the middle | | | |
 | A dip before a jump does not count as a squat | | | |
 | Walking out of view pauses the round, with no extra move on return | | | |

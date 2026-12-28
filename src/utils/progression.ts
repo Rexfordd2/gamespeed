@@ -1,3 +1,4 @@
+import { bodyBestGroupKey } from '../input/bodyReactionTrials';
 import { GameModeType, GameResult, GameStats, StoredRound } from '../types/game';
 import { MODE_ORDER, gameModes, isModePlayable } from './gameModes';
 import { getExperienceName } from '../config/animalInstincts';
@@ -166,7 +167,10 @@ export const isModeUnlocked = (stats: GameStats, mode: GameModeType): boolean =>
   getModeUnlockStatuses(stats).find(status => status.mode === mode)?.unlocked ?? false;
 
 export const estimatePercentileForRound = (round: StoredRound, stats: GameStats): number => {
-  const modeRounds = stats.rounds.filter(item => item.mode === round.mode);
+  // Compare like with like: touch with touch, and body rounds only with the same body trial group.
+  const group = (item: StoredRound) =>
+    item.meta?.inputMethod === 'body' ? bodyBestGroupKey(item) : 'touch';
+  const modeRounds = stats.rounds.filter(item => item.mode === round.mode && group(item) === group(round));
   if (modeRounds.length < 2) {
     const fallback = Math.round(
       Math.max(18, Math.min(97, round.accuracy * 0.55 + Math.min(round.score, 55) * 0.8)),
@@ -348,7 +352,7 @@ export const getTodaysInstinct = (
 
 export const getLatestBenchmarkRound = (stats: GameStats): StoredRound | null => {
   const benchmarks = stats.rounds
-    .filter(round => round.mode === 'reactionBenchmark')
+    .filter(round => round.mode === 'reactionBenchmark' && round.meta?.inputMethod !== 'body')
     .sort((a, b) => b.ts - a.ts);
   return benchmarks[0] ?? null;
 };

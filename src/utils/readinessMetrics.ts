@@ -147,10 +147,18 @@ export type SportTrendSummary = {
   summary: string;
 };
 
+
+/** Body (camera) rounds are camera estimates; touch summaries and trends leave them out. */
+const withoutBodyRounds = (stats: GameStats): GameStats =>
+  stats.rounds.some(round => round.meta?.inputMethod === 'body')
+    ? { ...stats, rounds: stats.rounds.filter(round => round.meta?.inputMethod !== 'body') }
+    : stats;
+
 export const getSportTrendSummaries = (
-  stats: GameStats,
+  allStats: GameStats,
   recentWindowSize = 3,
 ): SportTrendSummary[] => {
+  const stats = withoutBodyRounds(allStats);
   const roundsBySport: Partial<Record<SportType, StoredRound[]>> = {};
   for (const round of stats.rounds) {
     const sport = resolveRoundSport(round);
@@ -216,7 +224,8 @@ export type StatsGroupSummary = {
   };
 };
 
-export const getStatsGroupSummary = (stats: GameStats): StatsGroupSummary => {
+export const getStatsGroupSummary = (allStats: GameStats): StatsGroupSummary => {
+  const stats = withoutBodyRounds(allStats);
   if (stats.rounds.length === 0) {
     return {
       gameplay: { scoreAverage: 0, reactionTimeMedianMs: null, rounds: 0 },

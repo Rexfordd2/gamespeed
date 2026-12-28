@@ -15,12 +15,17 @@ import {
 } from '../input/movementDiagnostics';
 import { MovementDiagnosticsPanel } from './MovementDiagnosticsPanel';
 import { BODY_MODE_HOW_TO, BODY_MODE_NAMES, isBodyMode } from '../input/bodyModes';
+import type { TrialKind } from '../input/reactionTrial';
+import { BODY_TRIAL_KIND_NAMES } from '../input/bodyReactionTrials';
+import { BodyReactionTrials, type TrialCameraFrame } from './BodyReactionTrials';
 
 type GameComponentProps = Parameters<typeof Game>[0];
 
 interface BodySwipeSessionProps {
   gameProps: Omit<GameComponentProps, 'inputMethod' | 'bodyGestureSource' | 'bodyPaused'>;
   sensitivity: BodyControlSettings['sensitivity'];
+  /** Reaction Benchmark only: play the camera-estimated simple or choice trials instead of the touch round. */
+  reactionTrials?: boolean;
 }
 
 type Phase = 'intro' | 'starting' | 'calibrating' | 'countdown' | 'playing' | 'stopped';
@@ -51,9 +56,14 @@ let ownerCounter = 0;
  * points and dropped. The camera stops when the round ends, the player leaves,
  * or the screen is hidden.
  */
-export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionProps) => {
+export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = false }: BodySwipeSessionProps) => {
   const { theme } = useTheme();
   const bodyMode = gameProps.mode && isBodyMode(gameProps.mode) ? gameProps.mode : 'swipeStrike';
+  const trialMode = reactionTrials && bodyMode === 'reactionBenchmark';
+  const trialModeRef = useRef(trialMode);
+  trialModeRef.current = trialMode;
+  const [trialKind, setTrialKind] = useState<TrialKind>('simple');
+  const frameListenersRef = useRef(new Set<(frame: TrialCameraFrame) => void>());
   const modeName = BODY_MODE_NAMES[bodyMode];
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -96,6 +106,22 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
 
   const emit = useCallback((gesture: BodyGesture) => {
     listenersRef.current.forEach(listener => listener(gesture));
+  }, []);
+
+  const subscribeFrames = useCallback((listener: (frame: TrialCameraFrame) => void) => {
+    frameListenersRef.current.add(listener);
+    return () => {
+      frameListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const emitFrame = useCallback((frame: TrialCameraFrame) => {
+    frameListenersRef.current.forEach(listener => listener(frame));
+  }, []);
+
+  const readMediaTimeS = useCallback(() => {
+    const video = videoRef.current;
+    return video && video.readyState >= 2 ? video.currentTime : null;
   }, []);
 
   const shutdown = useCallback(() => {
@@ -262,10 +288,19 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
     releasesRef.current.push(registerTrackingLoop());
     setPhase('calibrating');
 
+    // Trials need every animation frame: waits end and response windows close on them.
+    const tickTrial = (now: number) => {
+      if (trialModeRef.current && phaseRef.current === 'playing') {
+        emitFrame({ nowMs: now, mediaTimeS: null, state: null, event: null });
+      }
+    };
     const loop = (now: number) => {
       if (runId !== runIdRef.current) return;
       rafRef.current = requestAnimationFrame(loop);
-      if (now - lastDetectAtRef.current < pace.intervalMs) return;
+      if (now - lastDetectAtRef.current < pace.intervalMs) {
+        tickTrial(now);
+        return;
+      }
       lastDetectAtRef.current = now;
       if (document.visibilityState === 'hidden') {
         diagnostics.recordSkip('hidden');
@@ -273,11 +308,13 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
       }
       if (!video.videoWidth || video.readyState < 2) {
         diagnostics.recordSkip('notReady');
+        tickTrial(now);
         return;
       }
       if (video.currentTime > 0 && video.currentTime === lastMediaTimeRef.current) {
         // No new camera frame since the last read.
         diagnostics.recordSkip('stale');
+        tickTrial(now);
         return;
       }
       lastMediaTimeRef.current = video.currentTime;
@@ -302,9 +339,20 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
         const progress = Math.round(state.calibrationProgress * 20) / 20;
         setCalibration(previous => (previous === progress ? previous : progress));
         if (state.status === 'ready') {
+          if (trialModeRef.current) {
+            // Trials hold their own still start and random wait, so no countdown.
+            setPhase('playing');
+            return;
+          }
           setCountdown(COUNTDOWN_SECONDS);
           setPhase('countdown');
         }
+        return;
+      }
+
+      if (currentPhase === 'playing' && trialModeRef.current) {
+        if (event) diagnostics.recordProcessingLatency(performance.now() - now);
+        emitFrame({ nowMs: now, mediaTimeS: video.currentTime, state, event });
         return;
       }
 
@@ -333,6 +381,16 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
     setPhase('calibrating');
   };
 
+  /** During trials the still reading is retaken in place; the trial screen restarts its round. */
+  const recalibrateInTrials = useCallback(() => {
+    engineRef.current.recalibrate('manual');
+  }, []);
+
+  const exitTrials = useCallback(() => {
+    shutdown();
+    gameProps.onMainMenu();
+  }, [gameProps, shutdown]);
+
   const readDiagnostics = useCallback(() => diagnosticsRef.current.snapshot(performance.now()), []);
 
   const panelStyle = {
@@ -350,7 +408,18 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
 
   return (
     <div className="relative min-h-screen" data-testid="body-swipe-session">
-      {phase === 'playing' && (
+      {phase === 'playing' && trialMode && (
+        <BodyReactionTrials
+          kind={trialKind}
+          gameProps={gameProps}
+          subscribeFrames={subscribeFrames}
+          readMediaTimeS={readMediaTimeS}
+          onRecalibrate={recalibrateInTrials}
+          onExit={exitTrials}
+          onFinished={shutdown}
+        />
+      )}
+      {phase === 'playing' && !trialMode && (
         <Game
           {...gameProps}
           inputMethod="body"
@@ -388,7 +457,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
         </div>
       )}
 
-      {phase === 'playing' && bodyPaused && (
+      {phase === 'playing' && !trialMode && bodyPaused && (
         <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-sm rounded-xl px-4 py-3 text-center text-sm" style={panelStyle} role="alert">
           {STATUS_TEXT[status]} The round waits for you.
         </div>
@@ -405,10 +474,37 @@ export const BodySwipeSession = ({ gameProps, sensitivity }: BodySwipeSessionPro
             <>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }}>
                 <li>Prop the phone up and stand 2 to 3 metres back, so your shoulders and hips are in view.</li>
-                <li>{BODY_MODE_HOW_TO[bodyMode]}</li>
+                <li>
+                  {trialMode
+                    ? 'Stand still in the middle. After a random wait a big cue shows. Move as soon as you see it, not before.'
+                    : BODY_MODE_HOW_TO[bodyMode]}
+                </li>
+                {trialMode && (
+                  <li>Times are camera estimates, kept apart from touch results. They are not laboratory reaction times.</li>
+                )}
                 <li>Clear a safe space around you first. You will move fast.</li>
                 <li>Nothing is recorded or uploaded. The camera turns off when the round ends or you leave.</li>
               </ul>
+              {trialMode && (
+                <fieldset className="mt-3">
+                  <legend className="text-xs uppercase tracking-[0.14em] opacity-70">Trial</legend>
+                  <div role="radiogroup" aria-label="Trial" className="mt-1 grid gap-1">
+                    {(['simple', 'choice'] as TrialKind[]).map(kind => (
+                      <button
+                        key={kind}
+                        type="button"
+                        role="radio"
+                        aria-checked={trialKind === kind}
+                        onClick={() => setTrialKind(kind)}
+                        className="w-full rounded-xl px-3 py-2 text-left text-sm"
+                        style={{ ...buttonStyle, opacity: trialKind === kind ? 1 : 0.6 }}
+                      >
+                        {BODY_TRIAL_KIND_NAMES[kind]}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               <button type="button" onClick={() => void startCamera()} className="mt-4 w-full rounded-xl px-3 py-2 text-sm" style={buttonStyle}>
                 Turn on camera
               </button>

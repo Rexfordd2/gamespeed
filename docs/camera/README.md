@@ -28,7 +28,8 @@ Each level is separate. A later level is never claimed from an earlier one.
 | Body Swipe Strike and the age step | `feat/body-swipe-strike` (e8a6648) | yes | yes, 200 tests | yes | no | no | no |
 | Body Reaction Benchmark and Scan check | `feat/body-reaction-benchmark` (68bfd7e) | yes | yes, 212 tests | yes | no | no | no |
 | Movement contract v1, closest-person pick, camera policy header, these docs | `feat/movement-contract-v1` (c2b42dd) | yes | yes, 229 tests | yes | no | no | no |
-| Movement engine v2: body session lifecycle fixes, tracker retry, local diagnostics | `feat/movement-engine-hardening` | yes | see the pull request | after push | no | no | no |
+| Movement engine v2: body session lifecycle fixes, tracker retry, local diagnostics | `feat/movement-engine-hardening` (03d536c) | yes | yes, 272 tests | yes | no | no | no |
+| Body Reaction Benchmark trials, shared timing judge ([body-reaction-trials.md](body-reaction-trials.md)) | `feat/body-reaction-trials` | yes | yes, 360 tests | after push | no | no | no |
 | Voice cues | on hold: the microphone stays off | no | no | no | no | no | no |
 
 ## Branch map
@@ -40,6 +41,7 @@ master (fe1ad7f)
         └── feat/body-reaction-benchmark (68bfd7e)   Reaction Benchmark, Scan check
             └── feat/movement-contract-v1      contract v1, fixtures, header, docs
                 └── feat/movement-engine-hardening   engine v2, lifecycle, diagnostics
+                    └── feat/body-reaction-trials   simple and choice body trials, timing judge
 ```
 
 Each branch holds the one before it. Merge in this order. CI
@@ -57,6 +59,7 @@ Build-time Vite values. Changing one needs a new build.
 | Switch | Default | Gates |
 | --- | --- | --- |
 | `VITE_ENABLE_BODY_MODES` | off | every body (camera) mode. On only when the value is exactly `true` (any case, spaces trimmed). Unlike Vanta, `1` does not turn it on |
+| `VITE_ENABLE_BODY_REACTION_TRIALS` | off (added on `feat/body-reaction-trials`) | simple and choice trials for a body Reaction Benchmark; needs body modes too |
 | `VITE_LANDING_EXPERIMENT_VARIANT` | unset | landing page test, not camera |
 | `VITE_APP_ENV` | unset | environment label, not camera |
 

@@ -1,3 +1,4 @@
+import type { BodyTrialRecord } from '../input/bodyReactionTrials';
 import type { SportType } from '../config/sports';
 
 export type GameState = 'start' | 'playing' | 'end' | 'stats' | 'coach';
@@ -140,6 +141,8 @@ export interface GameResult {
   crowdNoise?: CrowdNoiseLevel;
   /** Body rounds (camera) keep their own personal bests. Absent means touch. */
   inputMethod?: InputMethod;
+  /** Body Reaction Benchmark trials only: the camera-estimated round summary. */
+  bodyTrial?: BodyTrialRecord;
 }
 
 // ---------- Persistent stats types ----------
@@ -169,6 +172,8 @@ export interface StoredRound {
     crowdNoise?: CrowdNoiseLevel;
     /** Body rounds keep their own personal bests. Absent means touch. */
     inputMethod?: InputMethod;
+    /** Body Reaction Benchmark trials: kind and counts. Absent on touch and older body rounds. */
+    bodyTrial?: BodyTrialRecord;
   };
 }
 

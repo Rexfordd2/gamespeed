@@ -7,3 +7,11 @@
 const isOn = (value: string | undefined): boolean => value?.trim().toLowerCase() === 'true';
 
 export const bodyModesEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_BODY_MODES);
+
+/**
+ * Body Reaction Benchmark trials (the shared camera-estimated timing judge, simple
+ * and choice trials). Off unless VITE_ENABLE_BODY_REACTION_TRIALS is "true", and
+ * only with body modes on. When off, a body Reaction Benchmark plays as before.
+ */
+export const bodyReactionTrialsEnabled = (): boolean =>
+  bodyModesEnabled() && isOn(import.meta.env.VITE_ENABLE_BODY_REACTION_TRIALS);
