@@ -47,3 +47,7 @@ Thumbs.db
 *.sln
 *.sw?
 .vercel
+
+# MediaPipe runtime files for body modes (staged by scripts/sync-mediapipe-assets.mjs before each build)
+/public/mediapipe/wasm/
+/public/mediapipe/models/

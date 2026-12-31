@@ -1,0 +1,73 @@
+-- DRAFT FOR REVIEW. Staging only. Run in one transaction and ROLLBACK.
+-- Needs a throwaway staging user id in :user.
+
+begin;
+
+create temp table ranked_test_cfg as select :'user'::uuid as uid;
+grant select on ranked_test_cfg to authenticated;
+
+-- A. Switches start closed; browsers cannot see them.
+do $$ begin
+  if (select ranked_camera_approved or ranked_touch_approved from public.gamespeed_ranked_settings where id) then
+    raise exception 'A1 switches must start false';
+  end if;
+  if has_table_privilege('authenticated', 'public.gamespeed_ranked_settings', 'select') then
+    raise exception 'A2 browsers must not read the switches';
+  end if;
+end $$;
+
+-- B. user_rounds is unchanged: same columns, same two policies.
+do $$ begin
+  if (select count(*) from pg_policies where schemaname = 'public' and tablename = 'user_rounds') <> 2 then
+    raise exception 'B1 user_rounds policies changed';
+  end if;
+end $$;
+
+-- C. A browser cannot insert a ranked attempt.
+do $$ begin
+  set local role authenticated;
+  begin
+    insert into public.ranked_attempts (user_id, mode, game_build, ruleset_id, scoring_version, input_method,
+      measurement_class, difficulty, cue_modality, competition_pool_key, seed, submission_nonce, expires_at)
+    values ((select uid from pg_temp.ranked_test_cfg), 'reactionBenchmark', 'body-trial-v1', 'body-reaction/r1-choice',
+      'median-ms-v1', 'body_camera', 'camera_estimated', 'standard', 'visual', 'pool-v1|test',
+      repeat('s', 16), gen_random_uuid(), timezone('utc', now()) + interval '3 minutes');
+    raise exception 'C1 browser insert must be refused';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+end $$;
+
+-- D. The server cannot rank a camera attempt while the switch is off.
+do $$ begin
+  begin
+    insert into public.ranked_attempts (user_id, mode, game_build, ruleset_id, scoring_version, input_method,
+      measurement_class, difficulty, cue_modality, competition_pool_key, seed, submission_nonce, expires_at,
+      status, result_tier, score, submitted_at)
+    values ((select uid from pg_temp.ranked_test_cfg), 'reactionBenchmark', 'body-trial-v1', 'body-reaction/r1-choice',
+      'median-ms-v1', 'body_camera', 'camera_estimated', 'standard', 'visual', 'pool-v1|test',
+      repeat('s', 16), gen_random_uuid(), timezone('utc', now()) + interval '3 minutes',
+      'finalized', 'ranked', 450, timezone('utc', now()));
+    raise exception 'D1 ranked camera must be refused while off';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- E. Camera input with a device class is refused.
+do $$ begin
+  begin
+    insert into public.ranked_attempts (user_id, mode, game_build, ruleset_id, scoring_version, input_method,
+      measurement_class, difficulty, cue_modality, competition_pool_key, seed, submission_nonce, expires_at)
+    values ((select uid from pg_temp.ranked_test_cfg), 'reactionBenchmark', 'body-trial-v1', 'r', 's',
+      'body_camera', 'local_device', 'standard', 'visual', 'pool-v1|test',
+      repeat('s', 16), gen_random_uuid(), timezone('utc', now()) + interval '3 minutes');
+    raise exception 'E1 class must follow input';
+  exception when check_violation then null;
+  end;
+end $$;
+
+-- F. A nonce works once (unique).
+-- G. A finalized attempt cannot be edited.
+-- H. A user can read only their own ranked attempts (run as two test users).
+
+rollback;

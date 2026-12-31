@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { CueIntensity, Target as TargetType, GameModeType, GameResult } from '../types/game';
+import {
+  CueIntensity,
+  Target as TargetType,
+  GameModeType,
+  GameResult,
+  InputMethod,
+  SoundTrainingSettings,
+} from '../types/game';
 import { useTheme } from '../context/ThemeContext';
 import { useAudio } from './AudioManager';
 import { SportType, getSportPack } from '../config/sports';
@@ -33,6 +40,24 @@ import { getAnimalInstinct, getInstinctIdentityCue } from '../config/animalInsti
 import { hasSeenModeIntro, markModeIntroSeen, motionDurations } from '../config/motion';
 import { triggerHapticCue } from '../utils/haptics';
 import { resolveInstinctTargetPath, resolveSharedVisualPath } from '../config/assetRegistry';
+import {
+  DEFAULT_SOUND_TRAINING_SETTINGS,
+  getSpawnSoundCue,
+  holdSwipeTargetStill,
+  playSoundCue,
+  resolveCrowdNoiseForMode,
+  resolveCueStyleForMode,
+  setSoundCuesMuted,
+  startCrowdNoise,
+  stopCrowdNoise,
+} from '../utils/soundCues';
+import {
+  BODY_MIN_SPAWN_INTERVAL_MS,
+  BODY_RESET_GAP_MS,
+  BodyGesture,
+  getBodySwipeTimingWindow,
+} from '../input/bodyInput';
+import { answerBodyGesture, getBodyLifespanSeconds, isBodyMode } from '../input/bodyModes';
 
 interface GameProps {
   mode?: GameModeType;
@@ -43,9 +68,21 @@ interface GameProps {
   includeBreathingRoutine?: boolean;
   cueIntensity?: CueIntensity;
   hapticsEnabled?: boolean;
+  soundTraining?: SoundTrainingSettings;
+  /** 'body' plays Swipe Strike with camera moves instead of finger swipes. */
+  inputMethod?: InputMethod;
+  /** Body moves from the camera session; only used when inputMethod is 'body'. */
+  bodyGestureSource?: BodyGestureSource;
+  /** True while the player is out of the camera's view; the round waits. */
+  bodyPaused?: boolean;
+}
+
+export interface BodyGestureSource {
+  subscribe: (listener: (gesture: BodyGesture) => void) => () => void;
 }
 
 const DEFAULT_ROUND_SECONDS = 60;
+const noop = () => {};
 const LOOP_TICK_MS = 50;
 const HOLD_BREAK_FEEDBACK_MS = 210;
 const SEQUENCE_SUCCESS_FEEDBACK_MS = 520;
@@ -97,6 +134,10 @@ export const Game = ({
   includeBreathingRoutine = false,
   cueIntensity = 'standard',
   hapticsEnabled = false,
+  soundTraining = DEFAULT_SOUND_TRAINING_SETTINGS,
+  inputMethod = 'touch',
+  bodyGestureSource,
+  bodyPaused = false,
 }: GameProps) => {
   const activeMode = resolvePlayableMode(mode);
   const modeManifest = getModeManifest(activeMode);
@@ -112,7 +153,12 @@ export const Game = ({
   const ROUND_MS = ROUND_SECONDS * 1000;
 
   const { theme } = useTheme();
-  const { playEffect, playCue, startBackgroundMusic, stopBackgroundMusic } = useAudio();
+  const { playEffect, playCue, startBackgroundMusic, stopBackgroundMusic, isMuted, toggleMute } = useAudio();
+  const cueStyle = resolveCueStyleForMode(activeMode, soundTraining.cueStyle);
+  const crowdNoise = resolveCrowdNoiseForMode(activeMode, soundTraining.crowdNoise, lowStimulusMode);
+  const playsSpawnSound = cueStyle !== 'visual';
+  const isSoundOnlySwipe = cueStyle === 'soundOnly' && isSwipeMode;
+  const isBodyInput = inputMethod === 'body' && isBodyMode(activeMode) && !!bodyGestureSource;
   const sportPack = getSportPack(selectedSport);
   const sportAssets = getSportPackAssets(sportPack);
   const instinctTargetPath = resolveInstinctTargetPath(activeMode);
@@ -419,6 +465,7 @@ export const Game = ({
     (trigger: 'timeout' | 'quit') => {
       if (gameOverFiredRef.current) return;
       gameOverFiredRef.current = true;
+      stopCrowdNoise();
       if (trigger === 'timeout') {
         playEffect('success');
         fireHaptic(activeMode === 'reactionBenchmark' ? 'benchmarkComplete' : 'complete');
@@ -477,9 +524,22 @@ export const Game = ({
         medianReactionTimeMs,
         benchmarkScore,
         readinessMetrics,
+        ...(cueStyle !== 'visual' ? { cueStyle } : {}),
+        ...(crowdNoise !== 'off' ? { crowdNoise } : {}),
+        ...(isBodyInput ? { inputMethod: 'body' as const } : {}),
       });
     },
-    [activeMode, fireHaptic, instinct.experienceName, onGameOver, playEffect, selectedSport],
+    [
+      activeMode,
+      crowdNoise,
+      cueStyle,
+      isBodyInput,
+      fireHaptic,
+      instinct.experienceName,
+      onGameOver,
+      playEffect,
+      selectedSport,
+    ],
   );
 
   useEffect(() => {
@@ -643,6 +703,32 @@ export const Game = ({
     nextSpawnAtRef.current = Date.now();
   }, [activeMode]);
 
+  // Sound training: the player picked sound, so a muted game turns sound on for this round.
+  const usesSoundTraining = playsSpawnSound || crowdNoise !== 'off';
+  const hasAutoUnmutedRef = useRef(false);
+  useEffect(() => {
+    if (!usesSoundTraining || hasAutoUnmutedRef.current) return;
+    hasAutoUnmutedRef.current = true;
+    if (isMuted) {
+      void toggleMute();
+    }
+  }, [isMuted, toggleMute, usesSoundTraining]);
+
+  useEffect(() => {
+    setSoundCuesMuted(isMuted);
+  }, [isMuted]);
+
+  // Crowd noise runs only while the round is live, and stops when it pauses or ends.
+  useEffect(() => {
+    if (crowdNoise === 'off' || isMuted || isPaused || isPrePlayActive) {
+      stopCrowdNoise();
+      return;
+    }
+    startCrowdNoise(crowdNoise);
+  }, [crowdNoise, isMuted, isPaused, isPrePlayActive]);
+
+  useEffect(() => () => stopCrowdNoise(), []);
+
   useEffect(() => {
     const gameMode = gameModes[activeMode];
     const interval = window.setInterval(() => {
@@ -667,11 +753,13 @@ export const Game = ({
         streakRef.current,
         MIN_SPAWN_INTERVAL_MS,
       );
-      const streakScaledLifespanSeconds = scaleSecondsByStreak(
-        gameMode.config.targetLifespan,
-        streakRef.current,
-        MIN_TARGET_LIFESPAN_SECONDS,
-      );
+      const streakScaledLifespanSeconds = isBodyInput && isBodyMode(activeMode)
+        ? getBodyLifespanSeconds(activeMode, 1 - remainingMs / ROUND_MS)
+        : scaleSecondsByStreak(
+            gameMode.config.targetLifespan,
+            streakRef.current,
+            MIN_TARGET_LIFESPAN_SECONDS,
+          );
 
       if (isSequenceMode) {
         if (sequencePhaseRef.current === 'feedback' && now >= sequencePhaseEndsAtRef.current) {
@@ -746,15 +834,22 @@ export const Game = ({
               !aliveTargets.some(existingTarget => existingTarget.id === generatedTarget.id),
           );
           nextTargets = hasNewTarget
-            ? keepTargetsInPlayfield(generatedTargets)
+            ? keepTargetsInPlayfield(
+                isSoundOnlySwipe ? generatedTargets.map(holdSwipeTargetStill) : generatedTargets,
+              )
             : generatedTargets;
-          if (hasNewTarget && isSwipeMode && modeAudioHooks.onSwipeSpawnByDirection) {
+          if (hasNewTarget && playsSpawnSound) {
+            // Sound cue style: the synthesized call replaces the theme's spawn sound, so there is one clear cue.
+            const newestTarget = nextTargets[nextTargets.length - 1];
+            playSoundCue(getSpawnSoundCue(isSwipeMode ? newestTarget?.swipeDirection : undefined));
+          } else if (hasNewTarget && isSwipeMode && modeAudioHooks.onSwipeSpawnByDirection) {
             const newestTarget = nextTargets[nextTargets.length - 1];
             if (newestTarget?.swipeDirection) {
               playCue('mode', resolveModeCue(`swipe-${newestTarget.swipeDirection}` as SportModeCueKey));
             }
           }
-          nextSpawnAtRef.current = now + streakScaledIntervalMs;
+          nextSpawnAtRef.current =
+            now + (isBodyInput ? Math.max(BODY_MIN_SPAWN_INTERVAL_MS, streakScaledIntervalMs) : streakScaledIntervalMs);
         }
       }
 
@@ -878,14 +973,18 @@ export const Game = ({
     clearHoldVisual,
     finishGame,
     isHoldMode,
+    ROUND_MS,
+    isBodyInput,
     isSequenceMode,
     isSwipeMode,
     holdStartCue,
     modeAudioHooks.onSwipeSpawnByDirection,
     fireHaptic,
     keepTargetsInPlayfield,
+    isSoundOnlySwipe,
     playEffect,
     playCue,
+    playsSpawnSound,
     resolveModeCue,
     sequencePhaseCues?.input,
     startSequenceRound,
@@ -983,10 +1082,10 @@ export const Game = ({
 
       if (isSwipeMode) {
         const elapsedMs = Date.now() - hitTarget.createdAt;
-        const swipeTiming = getSwipeTimingWindow(
-          Math.max(1, hitTarget.lifespan * 1000),
-          screenSizeRef.current.width,
-        );
+        const lifespanMs = Math.max(1, hitTarget.lifespan * 1000);
+        const swipeTiming = isBodyInput
+          ? getBodySwipeTimingWindow(lifespanMs)
+          : getSwipeTimingWindow(lifespanMs, screenSizeRef.current.width);
         const timingVerdict = getSwipeTimingVerdict(elapsedMs, swipeTiming);
         if (timingVerdict !== 'on-time') {
           setSwipeTimingFeedback(timingVerdict);
@@ -1115,6 +1214,7 @@ export const Game = ({
       });
     },
     [
+      isBodyInput,
       isSequenceMode,
       isSwipeMode,
       fireHaptic,
@@ -1194,6 +1294,67 @@ export const Game = ({
       return nextPaused;
     });
   }, [clearHoldTrackingState, clearHoldVisual, isSequenceMode]);
+
+  // A body move that was wrong or early: counted like a missed swipe. In
+  // Reaction Benchmark a move before the target shows is a false start.
+  const handleBodyMiss = useCallback(
+    (targetId: string | null) => {
+      if (isPausedRef.current || gameOverFiredRef.current) return;
+      playEffect('miss');
+      fireHaptic('miss');
+      triggerMissFeedback();
+      attemptsRef.current += 1;
+      falseStartsRef.current += 1;
+      missesRef.current += 1;
+      setMisses(prev => prev + 1);
+      if (streakRef.current !== 0) {
+        streakRunsRef.current.push(streakRef.current);
+        streakRef.current = 0;
+        setStreak(0);
+      }
+      if (targetId) {
+        setTargets(prev => {
+          const next = prev.filter(target => target.id !== targetId);
+          targetsRef.current = next;
+          return next;
+        });
+      }
+    },
+    [fireHaptic, playEffect, triggerMissFeedback],
+  );
+
+  // Body control: each camera move answers the current cue, through the same hit
+  // and miss paths a finger uses, so scoring, streaks and stats stay the same.
+  useEffect(() => {
+    if (!isBodyInput || !bodyGestureSource) return undefined;
+    return bodyGestureSource.subscribe(gesture => {
+      if (isPausedRef.current || gameOverFiredRef.current) return;
+      const answer = answerBodyGesture(activeMode, gesture, targetsRef.current);
+      if (answer.kind === 'ignore') return;
+      if (answer.kind === 'hit') {
+        handleTargetClick(answer.targetId);
+      } else if (activeMode === 'swipeStrike' && answer.targetId) {
+        handleSwipeAttemptFail(answer.targetId);
+      } else {
+        handleBodyMiss(answer.targetId);
+      }
+      // Give the player a moment to come back to the middle before the next cue.
+      nextSpawnAtRef.current = Math.max(nextSpawnAtRef.current, Date.now() + BODY_RESET_GAP_MS);
+    });
+  }, [activeMode, bodyGestureSource, handleBodyMiss, handleSwipeAttemptFail, handleTargetClick, isBodyInput]);
+
+  // The round waits while the player is out of the camera's view.
+  const pausedForBodyRef = useRef(false);
+  useEffect(() => {
+    if (!isBodyInput) return;
+    if (bodyPaused && !isPausedRef.current && !pausedForBodyRef.current) {
+      pausedForBodyRef.current = true;
+      togglePause();
+    } else if (!bodyPaused && pausedForBodyRef.current) {
+      pausedForBodyRef.current = false;
+      if (isPausedRef.current) togglePause();
+    }
+  }, [bodyPaused, isBodyInput, togglePause]);
 
   const handleQuit = useCallback(() => {
     if (window.confirm('Quit this round and return to main menu?')) {
@@ -1313,7 +1474,7 @@ export const Game = ({
   const sequenceExpectedTargetId = sequenceOrderRef.current[sequenceInputStep];
   const activeSwipeTarget = isSwipeMode ? targets[0] : undefined;
   const swipeCueLabel =
-    activeSwipeTarget?.swipeDirection && isSwipeMode
+    activeSwipeTarget?.swipeDirection && isSwipeMode && !isSoundOnlySwipe
       ? getSwipeCueLabel(selectedSport, activeSwipeTarget.swipeDirection)
       : null;
   const holdCueLabel = isHoldMode ? getHoldTrackCueLabel(selectedSport) : null;
@@ -1326,7 +1487,7 @@ export const Game = ({
     isSequenceMode
       ? `${sequencePhase}:${sequenceFeedback ?? 'none'}`
       : isSwipeMode
-        ? `swipe:${activeSwipeTarget?.swipeDirection ?? 'none'}`
+        ? `swipe:${isSoundOnlySwipe ? 'sound' : activeSwipeTarget?.swipeDirection ?? 'none'}`
         : isHoldMode
           ? `hold:${holdIsActive ? 'active' : targets.length > 0 ? 'ready' : 'none'}`
           : `${activeMode}:${targets.length > 0 ? 'engaged' : 'idle'}`;
@@ -1635,12 +1796,14 @@ export const Game = ({
                 targetIconFallbackPath={sportAssets.targetIconFallback}
                 chromeIconPath={instinctTargetPath}
                 targetStyle={instinct.targetStyle}
-                onActivate={() => handleTargetClick(target.id)}
-                onSwipeAttemptFail={() => handleSwipeAttemptFail(target.id)}
+                // Body rounds are answered by the camera only, so a finger can't mix into a body score.
+                onActivate={isBodyInput ? noop : () => handleTargetClick(target.id)}
+                onSwipeAttemptFail={isBodyInput ? noop : () => handleSwipeAttemptFail(target.id)}
                 holdVisualState={holdVisualByTarget[target.id]}
                 onHoldPointerStart={handleHoldPointerStart}
                 onHoldPointerMove={handleHoldPointerMove}
                 onHoldPointerEnd={handleHoldPointerEnd}
+                hideDirectionHint={isSoundOnlySwipe}
               />
             ))}
       </div>

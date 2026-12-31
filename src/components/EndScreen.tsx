@@ -1,3 +1,4 @@
+import { BodyTrialResultCard } from './BodyTrialResultCard';
 import { useTheme } from '../context/ThemeContext';
 import { JungleButton } from './JungleButton';
 import { JungleBackground } from './JungleBackground';
@@ -293,7 +294,9 @@ export const EndScreen = ({
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
             <div className="rounded-xl border px-2 py-2 text-center" style={{ borderColor: `${theme.targetColor}33` }}>
-              <p className="text-[9px] uppercase tracking-[0.12em] opacity-60" style={{ color: theme.textColor }}>Reaction</p>
+              <p className="text-[9px] uppercase tracking-[0.12em] opacity-60" style={{ color: theme.textColor }}>
+                {result.inputMethod === 'body' ? 'Camera est.' : 'Reaction'}
+              </p>
               <p className="text-sm font-bold tabular-nums" style={{ color: theme.textColor }}>
                 {readiness?.reactionTimeMs.median ?? result.medianReactionTimeMs ?? '—'}
                 {(readiness?.reactionTimeMs.median ?? result.medianReactionTimeMs) ? 'ms' : ''}
@@ -325,6 +328,8 @@ export const EndScreen = ({
             )}
           </div>
         </motion.div>
+
+        <BodyTrialResultCard result={result} />
 
         {cloudSyncStatus === 'failed' && (
           <div

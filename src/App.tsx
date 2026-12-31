@@ -4,11 +4,20 @@ import { jungleTheme } from './themes/jungle';
 import { AudioManager } from './components/AudioManager';
 import { StartScreen } from './components/StartScreen';
 import { Game } from './components/Game';
+import { BodySwipeSession } from './components/BodySwipeSession';
+import { bodyModesEnabled, bodyReactionTrialsEnabled, headScanCheckEnabled, sportVisionEnabled } from './config/featureFlags';
+import {
+  bodyModeAccess,
+  loadBodyControlSettings,
+  resolveInputMethodForRound,
+  saveBodyControlSettings,
+} from './utils/ageGate';
 import { EndScreen } from './components/EndScreen';
 import { StatsScreen } from './components/StatsScreen';
 import { AudioToggle } from './components/AudioToggle';
 import { BenchmarkPage } from './components/BenchmarkPage';
 import { PreGameRunway } from './components/PreGameRunway';
+import { SportVisionScreen } from './components/SportVisionScreen';
 import { CoachMode } from './components/CoachMode';
 import {
   FirstRunSelection,
@@ -18,10 +27,14 @@ import {
   GameResult,
   CueIntensity,
   SessionOptions,
+  SoundTrainingSettings,
+  BodyControlSettings,
+  InputMethod,
 } from './types/game';
 import { resolvePlayableMode } from './utils/gameModes';
 import {
   adoptAnonymousStatsForUser,
+  getComparablePersonalBest,
   loadStats,
   mergeStoredRounds,
   recordRound,
@@ -49,6 +62,13 @@ import {
   shouldUseLowStimulusMode,
 } from './utils/nightGuardrail';
 import { getDefaultHapticsEnabled } from './utils/haptics';
+import {
+  DEFAULT_SOUND_TRAINING_SETTINGS,
+  loadSoundTrainingSettings,
+  primeSoundCues,
+  saveSoundTrainingSettings,
+  usesSound,
+} from './utils/soundCues';
 
 const FIRST_RUN_COMPLETE_STORAGE_KEY = 'gamespeed_first_run_complete_v1';
 const CUE_INTENSITY_STORAGE_KEY = 'gamespeed_cue_intensity_v1';
@@ -56,7 +76,7 @@ const HAPTICS_ENABLED_STORAGE_KEY = 'gamespeed_haptics_enabled_v1';
 const BENCHMARK_ROUTE_PATH = '/benchmark';
 const RUNWAY_ROUTE_PATH = '/runway';
 const ROUTE_QUERY_KEY = 'view';
-type PublicRoute = 'home' | 'benchmark' | 'runway';
+type PublicRoute = 'home' | 'benchmark' | 'runway' | 'sport-vision';
 
 const RAW_BASE_PATH = import.meta.env.BASE_URL || '/';
 const APP_BASE_PATH =
@@ -90,6 +110,8 @@ const getPublicRouteFromLocation = (pathname: string, search: string): PublicRou
   if (queryRoute === 'benchmark' || queryRoute === 'runway' || queryRoute === 'home') {
     return queryRoute;
   }
+  // Sport Vision opens only when its switch is on; otherwise the link shows home.
+  if (queryRoute === 'sport-vision') return sportVisionEnabled() ? 'sport-vision' : 'home';
   const normalizedPath = stripAppBasePath(pathname).toLowerCase();
   if (normalizedPath === BENCHMARK_ROUTE_PATH) return 'benchmark';
   if (normalizedPath === RUNWAY_ROUTE_PATH) return 'runway';
@@ -153,16 +175,24 @@ export const App = () => {
   const [clockMs, setClockMs] = useState(() => Date.now());
   const [cueIntensityPreference, setCueIntensityPreference] = useState<CueIntensity>(loadCueIntensityPreference);
   const [hapticsPreference, setHapticsPreference] = useState<boolean>(loadHapticsPreference);
+  const [soundTrainingPreference, setSoundTrainingPreference] =
+    useState<SoundTrainingSettings>(loadSoundTrainingSettings);
+  const [bodyControlPreference, setBodyControlPreference] =
+    useState<BodyControlSettings>(loadBodyControlSettings);
   const [activeSessionOptions, setActiveSessionOptions] = useState<{
     lowStimulus: boolean;
     includeRoutine: boolean;
     cueIntensity: CueIntensity;
     hapticsEnabled: boolean;
+    soundTraining: SoundTrainingSettings;
+    inputMethod: InputMethod;
   }>({
     lowStimulus: false,
     includeRoutine: false,
     cueIntensity: cueIntensityPreference,
     hapticsEnabled: hapticsPreference,
+    soundTraining: soundTrainingPreference,
+    inputMethod: 'touch',
   });
   const [totalRoundsCompleted, setTotalRoundsCompleted] = useState<number>(statsSnapshot.rounds.length);
   const [roundProgressDelta, setRoundProgressDelta] = useState<RoundProgressDelta | null>(null);
@@ -195,13 +225,22 @@ export const App = () => {
           includeRoutine: nightGuardrailSettings.includeBreathingRoutine,
           cueIntensity: options?.cueIntensity ?? cueIntensityPreference,
           hapticsEnabled: options?.hapticsEnabled ?? hapticsPreference,
+          // Bedtime sessions stay calm: no crowd noise, and cues stay on screen.
+          soundTraining: DEFAULT_SOUND_TRAINING_SETTINGS,
+          inputMethod: 'touch' as InputMethod,
         }
       : {
           lowStimulus: !!options?.lowStimulus,
           includeRoutine: !!options?.includeRoutine,
           cueIntensity: options?.cueIntensity ?? cueIntensityPreference,
           hapticsEnabled: options?.hapticsEnabled ?? hapticsPreference,
+          soundTraining: options?.soundTraining ?? soundTrainingPreference,
+          inputMethod: resolveInputMethodForRound(mode, bodyControlPreference, bodyModesEnabled()),
         };
+    if (usesSound(nextSessionOptions.soundTraining)) {
+      // Phones only allow sound after a tap, so wake the sound engine inside this one.
+      primeSoundCues();
+    }
 
     trackConversionEvent('test_start', {
       source: 'app_transition',
@@ -237,7 +276,7 @@ export const App = () => {
   const handleGameOver = (result: GameResult) => {
     const isFirstCompletedSession = !isFirstRunComplete;
     const previousStats = loadStats();
-    const previousPb = previousStats.pbs[result.mode];
+    const previousPb = getComparablePersonalBest(previousStats, result);
     const clientRoundId = createClientRoundId();
     const storedRound = recordRound(result, { clientRoundId });
     const nextStats = loadStats();
@@ -310,6 +349,9 @@ export const App = () => {
   };
 
   const handlePlayAgain = () => {
+    if (usesSound(activeSessionOptions.soundTraining)) {
+      primeSoundCues();
+    }
     setShowPostFirstSessionChecklist(false);
     setCloudSyncStatus('idle');
     setScreenTransitionKey(key => key + 1);
@@ -325,6 +367,8 @@ export const App = () => {
       includeRoutine: false,
       cueIntensity: cueIntensityPreference,
       hapticsEnabled: hapticsPreference,
+      soundTraining: soundTrainingPreference,
+      inputMethod: 'touch',
     });
     setGameState('start');
   };
@@ -346,6 +390,16 @@ export const App = () => {
     } catch {
       // Ignore storage failures.
     }
+  };
+
+  const handleSoundTrainingPreferenceChange = (nextSettings: SoundTrainingSettings) => {
+    setSoundTrainingPreference(nextSettings);
+    saveSoundTrainingSettings(nextSettings);
+  };
+
+  const handleBodyControlPreferenceChange = (nextSettings: BodyControlSettings) => {
+    setBodyControlPreference(nextSettings);
+    saveBodyControlSettings(nextSettings);
   };
 
   const handleHapticsPreferenceChange = (nextEnabled: boolean) => {
@@ -392,6 +446,10 @@ export const App = () => {
     navigateToPublicRoute('runway');
   };
 
+  const handleOpenSportVision = () => {
+    navigateToPublicRoute('sport-vision');
+  };
+
   const handleOpenCoachMode = () => {
     setGameState('coach');
   };
@@ -402,12 +460,14 @@ export const App = () => {
       includeRoutine: false,
       cueIntensity: cueIntensityPreference,
       hapticsEnabled: hapticsPreference,
+      soundTraining: soundTrainingPreference,
+      inputMethod: 'touch',
     });
     setGameState('start');
     if (typeof window !== 'undefined') {
       setPublicRoute(getPublicRouteFromLocation(window.location.pathname, window.location.search));
     }
-  }, [cueIntensityPreference, hapticsPreference]);
+  }, [cueIntensityPreference, hapticsPreference, soundTrainingPreference]);
 
   useEffect(() => {
     const isPlaying = gameState === 'playing';
@@ -572,6 +632,14 @@ export const App = () => {
                 onBackToHome={handleReturnHome}
                 onStartBenchmark={() => handleGameStart('reactionBenchmark')}
               />
+            ) : publicRoute === 'sport-vision' && sportVisionEnabled() ? (
+              <SportVisionScreen
+                selectedSport={selectedSport}
+                onSportChange={handleSportChange}
+                bodyControl={bodyModesEnabled() ? bodyControlPreference : undefined}
+                onBodyControlChange={handleBodyControlPreferenceChange}
+                onBack={handleReturnHome}
+              />
             ) : publicRoute === 'runway' ? (
               <PreGameRunway
                 selectedSport={selectedSport}
@@ -586,10 +654,15 @@ export const App = () => {
                 onCueIntensityChange={handleCueIntensityPreferenceChange}
                 hapticsEnabled={hapticsPreference}
                 onHapticsEnabledChange={handleHapticsPreferenceChange}
+                soundTraining={soundTrainingPreference}
+                onSoundTrainingChange={handleSoundTrainingPreferenceChange}
+                bodyControl={bodyModesEnabled() ? bodyControlPreference : undefined}
+                onBodyControlChange={handleBodyControlPreferenceChange}
                 onViewStats={handleViewStats}
                 onOpenBenchmarkPage={handleOpenBenchmarkPage}
                 onOpenRunway={handleOpenRunway}
                 onOpenCoachMode={handleOpenCoachMode}
+                onOpenSportVision={sportVisionEnabled() ? handleOpenSportVision : undefined}
                 isFirstRun={!isFirstRunComplete}
                 stats={statsSnapshot}
                 playerName={profile?.display_name || user?.email?.split('@')[0] || 'You'}
@@ -602,7 +675,25 @@ export const App = () => {
             )}
           </>
         )}
-        {gameState === 'playing' && (
+        {gameState === 'playing' && activeSessionOptions.inputMethod === 'body' && (
+          <BodySwipeSession
+            sensitivity={bodyControlPreference.sensitivity}
+            reactionTrials={bodyReactionTrialsEnabled()}
+            headScan={headScanCheckEnabled() && bodyModeAccess(bodyControlPreference.ageGroup).allowed}
+            gameProps={{
+              mode: selectedMode,
+              selectedSport,
+              onGameOver: handleGameOver,
+              onMainMenu: handleMainMenu,
+              lowStimulusMode: activeSessionOptions.lowStimulus,
+              includeBreathingRoutine: activeSessionOptions.includeRoutine,
+              cueIntensity: activeSessionOptions.cueIntensity,
+              hapticsEnabled: activeSessionOptions.hapticsEnabled,
+              soundTraining: activeSessionOptions.soundTraining,
+            }}
+          />
+        )}
+        {gameState === 'playing' && activeSessionOptions.inputMethod !== 'body' && (
           <Game
             mode={selectedMode}
             selectedSport={selectedSport}
@@ -612,6 +703,7 @@ export const App = () => {
             includeBreathingRoutine={activeSessionOptions.includeRoutine}
             cueIntensity={activeSessionOptions.cueIntensity}
             hapticsEnabled={activeSessionOptions.hapticsEnabled}
+            soundTraining={activeSessionOptions.soundTraining}
           />
         )}
         {gameState === 'end' && (

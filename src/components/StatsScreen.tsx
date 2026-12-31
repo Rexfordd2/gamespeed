@@ -5,6 +5,8 @@ import { JungleButton } from './JungleButton';
 import { GameStats } from '../types/game';
 import { MODE_ORDER, gameModes } from '../utils/gameModes';
 import { getSportConfig } from '../config/sports';
+import { getBodyBestGroups } from '../utils/sessionStats';
+import { BODY_TRIAL_MEASUREMENT_LABEL } from '../input/bodyReactionTrials';
 import { getStatsGroupSummary, getSportTrendSummaries } from '../utils/readinessMetrics';
 import {
   getDailyStreak,
@@ -43,6 +45,7 @@ export const StatsScreen = ({ onClose, stats, playerName }: StatsScreenProps) =>
   const groupedSummary = getStatsGroupSummary(stats);
   const sportTrends = getSportTrendSummaries(stats).slice(0, 4);
   const hasPbs = MODE_ORDER.some(mode => stats.pbs[mode] !== undefined);
+  const bodyGroups = getBodyBestGroups(stats);
   const unlockedCount = unlockStatuses.filter(status => status.unlocked).length;
 
   const cardStyle = {
@@ -210,6 +213,29 @@ export const StatsScreen = ({ onClose, stats, playerName }: StatsScreenProps) =>
           )}
         </section>
 
+        {bodyGroups.length > 0 && (
+          <section className="mb-7" data-testid="body-bests">
+            <p className="text-[11px] uppercase tracking-[0.18em] font-semibold mb-1" style={{ color: theme.targetColor }}>
+              Body Reaction Benchmark (beta)
+            </p>
+            <p className="text-[10px] uppercase tracking-[0.14em] mb-3" style={{ color: theme.textColor, opacity: 0.56 }}>
+              {BODY_TRIAL_MEASUREMENT_LABEL} · kept apart from touch
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {bodyGroups.map(group => (
+                <div key={group.key} className="rounded-2xl p-4" style={cardStyle}>
+                  <p className="text-sm font-semibold mb-2" style={{ color: theme.textColor }}>{group.label}</p>
+                  <p className="text-sm tabular-nums" style={{ color: theme.textColor }}>
+                    Best median {group.bestMedianMs !== null ? `${group.bestMedianMs} ms` : '—'}
+                    {group.bestSingleMs !== null ? ` · Best single ${group.bestSingleMs} ms` : ''} · {group.rounds}{' '}
+                    {group.rounds === 1 ? 'session' : 'sessions'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="mb-7">
           <p className="text-[11px] uppercase tracking-[0.18em] font-semibold mb-3" style={{ color: theme.targetColor }}>
             Leaderboard Shell
@@ -254,10 +280,15 @@ export const StatsScreen = ({ onClose, stats, playerName }: StatsScreenProps) =>
               recentRounds.map(round => (
                 <div key={`${round.ts}-${round.clientRoundId ?? 'local'}`} className="flex items-center justify-between">
                   <p className="text-xs" style={{ color: theme.textColor }}>
+                    {round.meta?.inputMethod === 'body' ? 'Body · ' : ''}
                     {round.modeName} · {formatRelativeTime(round.ts)}
                   </p>
                   <p className="text-xs font-semibold tabular-nums" style={{ color: theme.targetColor }}>
-                    {round.score} / {round.accuracy}%
+                    {round.meta?.bodyTrial
+                      ? `${round.meta.bodyTrial.valid} / ${round.meta.bodyTrial.trials} valid${
+                          round.medianReactionTimeMs !== undefined ? ` · ${round.medianReactionTimeMs} ms est.` : ''
+                        }`
+                      : `${round.score} / ${round.accuracy}%`}
                   </p>
                 </div>
               ))

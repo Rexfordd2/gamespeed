@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
-import { CueIntensity, GameModeType, FirstRunSelection, GameStats, PlayerGoal, PlayerPersona, SessionOptions } from '../types/game';
+import { CueIntensity, GameModeType, FirstRunSelection, GameStats, PlayerGoal, PlayerPersona, SessionOptions, SoundTrainingSettings, BodyControlSettings } from '../types/game';
+import { SoundTrainingPanel } from './SoundTrainingPanel';
+import { BodyControlPanel } from './BodyControlPanel';
 import { JungleBackground } from './JungleBackground';
 import { GameModeSelector } from './GameModeSelector';
 import { JungleButton } from './JungleButton';
@@ -46,10 +48,17 @@ interface StartScreenProps {
   onCueIntensityChange: (intensity: CueIntensity) => void;
   hapticsEnabled: boolean;
   onHapticsEnabledChange: (enabled: boolean) => void;
+  soundTraining?: SoundTrainingSettings;
+  onSoundTrainingChange?: (settings: SoundTrainingSettings) => void;
+  /** Present only when body modes are switched on. */
+  bodyControl?: BodyControlSettings;
+  onBodyControlChange?: (settings: BodyControlSettings) => void;
   onViewStats: () => void;
   onOpenBenchmarkPage: () => void;
   onOpenRunway: () => void;
   onOpenCoachMode: () => void;
+  /** Present only when Sport Vision is switched on. */
+  onOpenSportVision?: () => void;
   isFirstRun: boolean;
   stats: GameStats;
   playerName: string;
@@ -125,10 +134,15 @@ export const StartScreen = ({
   onCueIntensityChange,
   hapticsEnabled,
   onHapticsEnabledChange,
+  soundTraining,
+  onSoundTrainingChange,
+  bodyControl,
+  onBodyControlChange,
   onViewStats,
   onOpenBenchmarkPage,
   onOpenRunway,
   onOpenCoachMode,
+  onOpenSportVision,
   isFirstRun,
   stats,
   playerName,
@@ -847,6 +861,12 @@ export const StartScreen = ({
                       : 'Haptics unavailable on this device/browser.'}
                   </p>
                 </div>
+                {soundTraining && onSoundTrainingChange && (
+                  <SoundTrainingPanel settings={soundTraining} onChange={onSoundTrainingChange} />
+                )}
+                {bodyControl && onBodyControlChange && (
+                  <BodyControlPanel settings={bodyControl} onChange={onBodyControlChange} />
+                )}
               </div>
             </div>
           )}
@@ -1007,6 +1027,17 @@ export const StartScreen = ({
         </section>
 
         <section className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+          {onOpenSportVision && (
+            <button
+              type="button"
+              onClick={onOpenSportVision}
+              className="ui-secondary-button min-h-12 px-6 text-sm sm:text-base"
+              style={{ color: theme.textColor, borderColor: `${sportConfig.accents.primary}aa` }}
+              data-testid="open-sport-vision"
+            >
+              Sport Vision (beta)
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenCoachMode}

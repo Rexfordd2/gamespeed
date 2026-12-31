@@ -1,0 +1,20 @@
+-- DRAFT FOR REVIEW. NOT APPLIED.
+-- Rolls back 20270115000000_gamespeed_ranked_attempts.sql.draft.
+-- Refuses if any ranked attempt exists, so results are never lost silently.
+
+begin;
+
+do $$
+begin
+  if to_regclass('public.ranked_attempts') is not null
+     and exists (select 1 from public.ranked_attempts) then
+    raise exception 'ranked_attempts has rows; export them before rolling back';
+  end if;
+end $$;
+
+drop trigger if exists ranked_attempts_guard on public.ranked_attempts;
+drop function if exists public.tg_ranked_attempts_guard();
+drop table if exists public.ranked_attempts;
+drop table if exists public.gamespeed_ranked_settings;
+
+commit;
