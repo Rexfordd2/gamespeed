@@ -33,6 +33,8 @@ export interface CameraScreenApi {
   onExit: () => void;
   /** The set is over: the camera turns off and the screen stays to show its result. */
   onFinished: () => void;
+  /** Show the camera picture large (a move check before play) or small in the corner. */
+  setLargePreview?: (large: boolean) => void;
 }
 
 /** A camera screen that gets every frame and runs its own start, like the trials (Sport Vision). */
@@ -118,6 +120,7 @@ export const BodySwipeSession = ({
   const frameListenersRef = useRef(new Set<(frame: TrialCameraFrame) => void>());
   const modeName = customScreen ? customScreen.name : headMode ? 'Scan Check by head turn' : BODY_MODE_NAMES[bodyMode];
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [customLargePreview, setCustomLargePreview] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastDetectAtRef = useRef(0);
@@ -478,6 +481,7 @@ export const BodySwipeSession = ({
 
   const showSetup = phase !== 'playing' && phase !== 'summary';
   const cameraHidden = phase === 'intro' || phase === 'stopped' || phase === 'summary';
+  const largePreview = customLargePreview && phase === 'playing';
 
   return (
     <div className="relative min-h-screen" data-testid="body-swipe-session">
@@ -512,6 +516,7 @@ export const BodySwipeSession = ({
           onRecalibrate: recalibrateInTrials,
           onExit: exitTrials,
           onFinished: finishCustom,
+          setLargePreview: setCustomLargePreview,
         })}
       {phase === 'playing' && !trialMode && !headMode && !customMode && (
         <Game
@@ -527,7 +532,9 @@ export const BodySwipeSession = ({
         className={
           showSetup
             ? 'mx-auto mt-6 w-full max-w-sm overflow-hidden rounded-2xl'
-            : 'fixed bottom-3 left-3 z-50 w-28 overflow-hidden rounded-xl sm:w-36'
+            : largePreview
+              ? 'fixed left-1/2 top-28 z-50 w-56 -translate-x-1/2 overflow-hidden rounded-2xl sm:w-72'
+              : 'fixed bottom-3 left-3 z-50 w-28 overflow-hidden rounded-xl sm:w-36'
         }
         style={{ border: `1px solid ${theme.textColor}2d`, display: cameraHidden ? 'none' : undefined }}
       >

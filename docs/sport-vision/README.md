@@ -69,6 +69,26 @@ before it leaves so the start can't be timed.
 
 Exact scenario lists are in `src/vision/sportProfiles.ts`.
 
+## How camera play works
+
+Setup, in the words the player sees:
+
+- Prop the phone up at about chest height in good light. Stand 2 to 3 metres (7 to 10 feet) back, with shoulders and hips in the picture.
+- Stand in the middle and hold still while it reads your stance. Stepping nearer or farther makes it read the stance again, and play waits.
+- Moves are a big lean or a full step left or right, a real jump and a deep squat. Small shifts are not read.
+- After each move, come back to the middle. The camera reads the next move only from the middle.
+- Move only after the ball leaves.
+
+What the screen does to help:
+
+- **Check your moves:** before a camera set, the camera picture shows large and a tile for each move the set uses lights up when the camera reads it. "Start the set" or "Skip and start".
+- **Live chip:** at the top during play. Green "Camera sees you" with the stance read (middle, leaning left, jump), yellow while it reads the stance, red when the player needs to step back or into view.
+- **Move read:** each move the camera reads shows for a moment at the bottom.
+- **Why a move did not count:** "read before the ball left", "read, but too soon" (timing drills: the ball is still live, so the player can come back to the middle and move again), "wait until the ball vanishes" (Blackout), or "this ball takes lean left or lean right".
+- **Clear results:** a wrong side says which move was read and which was needed; a ball with no move says "No move read in time".
+
+The movement engine's thresholds are shared with the other camera modes and were not changed.
+
 ## Scoring
 
 Rules are in `src/vision/session.ts` (`VISION_RULES`, version
