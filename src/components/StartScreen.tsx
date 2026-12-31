@@ -57,6 +57,8 @@ interface StartScreenProps {
   onOpenBenchmarkPage: () => void;
   onOpenRunway: () => void;
   onOpenCoachMode: () => void;
+  /** Present only when Sport Vision is switched on. */
+  onOpenSportVision?: () => void;
   isFirstRun: boolean;
   stats: GameStats;
   playerName: string;
@@ -140,6 +142,7 @@ export const StartScreen = ({
   onOpenBenchmarkPage,
   onOpenRunway,
   onOpenCoachMode,
+  onOpenSportVision,
   isFirstRun,
   stats,
   playerName,
@@ -1024,6 +1027,17 @@ export const StartScreen = ({
         </section>
 
         <section className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+          {onOpenSportVision && (
+            <button
+              type="button"
+              onClick={onOpenSportVision}
+              className="ui-secondary-button min-h-12 px-6 text-sm sm:text-base"
+              style={{ color: theme.textColor, borderColor: `${sportConfig.accents.primary}aa` }}
+              data-testid="open-sport-vision"
+            >
+              Sport Vision (beta)
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenCoachMode}

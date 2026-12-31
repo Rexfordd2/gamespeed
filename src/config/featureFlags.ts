@@ -39,3 +39,10 @@ export const voiceLabEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_V
  * the microphone Permissions-Policy is changed for previews.
  */
 export const voiceCommandsEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_VOICE_COMMANDS);
+
+/**
+ * Sport Vision (beta): sport ball flights for eye warm-ups, open from the home
+ * screen or ?view=sport-vision. Off unless VITE_ENABLE_SPORT_VISION is "true".
+ * Its camera version also needs body modes on and the 18+ age group.
+ */
+export const sportVisionEnabled = (): boolean => isOn(import.meta.env.VITE_ENABLE_SPORT_VISION);

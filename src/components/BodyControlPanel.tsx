@@ -5,6 +5,8 @@ import { AGE_GROUP_LABELS, bodyModeAccess, canChooseAgeGroup } from '../utils/ag
 interface BodyControlPanelProps {
   settings: BodyControlSettings;
   onChange: (settings: BodyControlSettings) => void;
+  /** Replaces the line that says where camera control works. */
+  note?: string;
 }
 
 const AGE_ORDER: AgeGroup[] = ['under13', '13to17', '18plus'];
@@ -19,7 +21,7 @@ const INPUT_LABELS: Record<InputMethod, string> = {
  * (Peripheral Pulse), with the age step that camera modes
  * need. Shown only when body modes are switched on.
  */
-export const BodyControlPanel = ({ settings, onChange }: BodyControlPanelProps) => {
+export const BodyControlPanel = ({ settings, onChange, note }: BodyControlPanelProps) => {
   const { theme } = useTheme();
   const access = bodyModeAccess(settings.ageGroup);
 
@@ -48,7 +50,7 @@ export const BodyControlPanel = ({ settings, onChange }: BodyControlPanelProps) 
         Camera control
       </p>
       <p className="mt-1 text-xs" style={{ color: theme.textColor, opacity: 0.7 }}>
-        Works in Swipe Strike, Reaction Benchmark and Peripheral Pulse (as Scan check).
+        {note ?? 'Works in Swipe Strike, Reaction Benchmark and Peripheral Pulse (as Scan check).'}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Camera control">
         {(['touch', 'body'] as InputMethod[]).map(method => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import type { BodyControlSettings } from '../types/game';
 import { Game, type BodyGestureSource } from './Game';
@@ -25,6 +25,24 @@ import type { CueStyle } from '../types/game';
 
 type GameComponentProps = Parameters<typeof Game>[0];
 
+/** What a camera screen other than the built-in ones gets from the session. */
+export interface CameraScreenApi {
+  subscribeFrames: (listener: (frame: TrialCameraFrame) => void) => () => void;
+  readMediaTimeS: () => number | null;
+  onRecalibrate: () => void;
+  onExit: () => void;
+  /** The set is over: the camera turns off and the screen stays to show its result. */
+  onFinished: () => void;
+}
+
+/** A camera screen that gets every frame and runs its own start, like the trials (Sport Vision). */
+export interface CustomCameraScreen {
+  name: string;
+  /** Setup lines shown before the camera turns on. */
+  intro: readonly string[];
+  render: (api: CameraScreenApi) => ReactNode;
+}
+
 interface BodySwipeSessionProps {
   gameProps: Omit<GameComponentProps, 'inputMethod' | 'bodyGestureSource' | 'bodyPaused'>;
   sensitivity: BodyControlSettings['sensitivity'];
@@ -32,6 +50,8 @@ interface BodySwipeSessionProps {
   reactionTrials?: boolean;
   /** Peripheral Pulse only: play the experimental Scan Check by head turn instead of the lean-and-jump Scan check. */
   headScan?: boolean;
+  /** Plays this screen with the camera in place of the round (Sport Vision). */
+  customScreen?: CustomCameraScreen;
 }
 
 type Phase = 'intro' | 'starting' | 'calibrating' | 'countdown' | 'playing' | 'summary' | 'stopped';
@@ -73,14 +93,21 @@ let ownerCounter = 0;
  * points and dropped. The camera stops when the round ends, the player leaves,
  * or the screen is hidden.
  */
-export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = false, headScan = false }: BodySwipeSessionProps) => {
+export const BodySwipeSession = ({
+  gameProps,
+  sensitivity,
+  reactionTrials = false,
+  headScan = false,
+  customScreen,
+}: BodySwipeSessionProps) => {
   const { theme } = useTheme();
   const bodyMode = gameProps.mode && isBodyMode(gameProps.mode) ? gameProps.mode : 'swipeStrike';
-  const trialMode = reactionTrials && bodyMode === 'reactionBenchmark';
-  const headMode = headScan && bodyMode === 'peripheralPulse';
+  const customMode = !!customScreen;
+  const trialMode = !customMode && reactionTrials && bodyMode === 'reactionBenchmark';
+  const headMode = !customMode && headScan && bodyMode === 'peripheralPulse';
   /** Both trial screens need every animation frame and skip the countdown. */
-  const trialModeRef = useRef(trialMode || headMode);
-  trialModeRef.current = trialMode || headMode;
+  const trialModeRef = useRef(trialMode || headMode || customMode);
+  trialModeRef.current = trialMode || headMode || customMode;
   const [trialKind, setTrialKind] = useState<TrialKind>('simple');
   const [headOptions, setHeadOptions] = useState<HeadScanOptions>(() => ({
     ...DEFAULT_HEAD_SCAN_OPTIONS,
@@ -89,7 +116,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
   }));
   const [headResults, setHeadResults] = useState<readonly HeadScanRoundResult[] | null>(null);
   const frameListenersRef = useRef(new Set<(frame: TrialCameraFrame) => void>());
-  const modeName = headMode ? 'Scan Check by head turn' : BODY_MODE_NAMES[bodyMode];
+  const modeName = customScreen ? customScreen.name : headMode ? 'Scan Check by head turn' : BODY_MODE_NAMES[bodyMode];
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -426,6 +453,11 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
     [setPhase, shutdown],
   );
 
+  const finishCustom = useCallback(() => {
+    shutdown();
+    setPhase('summary');
+  }, [setPhase, shutdown]);
+
   const playHeadScanAgain = () => {
     setHeadResults(null);
     setPhase('intro');
@@ -473,7 +505,15 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
       {phase === 'summary' && headResults && (
         <HeadScanSummaryCard results={headResults} onPlayAgain={playHeadScanAgain} onMainMenu={gameProps.onMainMenu} />
       )}
-      {phase === 'playing' && !trialMode && !headMode && (
+      {(phase === 'playing' || phase === 'summary') &&
+        customScreen?.render({
+          subscribeFrames,
+          readMediaTimeS,
+          onRecalibrate: recalibrateInTrials,
+          onExit: exitTrials,
+          onFinished: finishCustom,
+        })}
+      {phase === 'playing' && !trialMode && !headMode && !customMode && (
         <Game
           {...gameProps}
           inputMethod="body"
@@ -511,19 +551,35 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
         </div>
       )}
 
-      {phase === 'playing' && !trialMode && !headMode && bodyPaused && (
+      {phase === 'playing' && !trialMode && !headMode && !customMode && bodyPaused && (
         <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-sm rounded-xl px-4 py-3 text-center text-sm" style={panelStyle} role="alert">
           {STATUS_TEXT[status]} The round waits for you.
         </div>
       )}
 
       <div className="fixed bottom-3 right-3 z-50 max-w-xs" style={{ color: theme.textColor }}>
-        <MovementDiagnosticsPanel read={readDiagnostics} active={!cameraHidden} feature={headMode ? modeName : `${modeName} (${bodyMode})`} />
+        <MovementDiagnosticsPanel
+          read={readDiagnostics}
+          active={!cameraHidden}
+          feature={headMode || customMode ? modeName : `${modeName} (${bodyMode})`}
+        />
       </div>
 
       {showSetup && (
         <div className="mx-auto mt-4 w-full max-w-sm rounded-2xl p-4" style={panelStyle}>
           <h2 className="text-lg font-bold">{modeName} ({headMode ? 'experimental' : 'beta'})</h2>
+          {phase === 'intro' && customScreen && (
+            <>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }} data-testid="custom-camera-intro">
+                {customScreen.intro.map(line => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => void startCamera()} className="mt-4 w-full rounded-xl px-3 py-2 text-sm" style={buttonStyle}>
+                Turn on camera
+              </button>
+            </>
+          )}
           {phase === 'intro' && headMode && (
             <>
               <p className="mt-2 text-xs uppercase tracking-[0.14em] opacity-70">Estimated head-orientation response training</p>
@@ -594,7 +650,7 @@ export const BodySwipeSession = ({ gameProps, sensitivity, reactionTrials = fals
               </button>
             </>
           )}
-          {phase === 'intro' && !headMode && (
+          {phase === 'intro' && !headMode && !customMode && (
             <>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ opacity: 0.85 }}>
                 <li>Prop the phone up and stand 2 to 3 metres back, so your shoulders and hips are in view.</li>
