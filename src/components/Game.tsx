@@ -486,7 +486,7 @@ export const Game = ({
         const totalAttempts = scoreRef.current + missesRef.current;
         const hitRate = totalAttempts > 0 ? scoreRef.current / totalAttempts : 0;
         // Score = 60% accuracy component + 40% speed component.
-        // Speed component peaks at RT <= 200ms and reaches 0 at RT >= 600ms.
+        // Speed is linear: 40 points at 0ms down to 0 at RT >= 600ms, so 200ms earns about 27.
         benchmarkScore = Math.round(
           hitRate * 60 +
             (medianReactionTimeMs !== undefined
