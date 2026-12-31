@@ -5,7 +5,7 @@ import { AudioManager } from './components/AudioManager';
 import { StartScreen } from './components/StartScreen';
 import { Game } from './components/Game';
 import { BodySwipeSession } from './components/BodySwipeSession';
-import { bodyModesEnabled, bodyReactionTrialsEnabled, headScanCheckEnabled } from './config/featureFlags';
+import { bodyModesEnabled, bodyReactionTrialsEnabled, headScanCheckEnabled, sportVisionEnabled } from './config/featureFlags';
 import {
   bodyModeAccess,
   loadBodyControlSettings,
@@ -17,6 +17,7 @@ import { StatsScreen } from './components/StatsScreen';
 import { AudioToggle } from './components/AudioToggle';
 import { BenchmarkPage } from './components/BenchmarkPage';
 import { PreGameRunway } from './components/PreGameRunway';
+import { SportVisionScreen } from './components/SportVisionScreen';
 import { CoachMode } from './components/CoachMode';
 import {
   FirstRunSelection,
@@ -75,7 +76,7 @@ const HAPTICS_ENABLED_STORAGE_KEY = 'gamespeed_haptics_enabled_v1';
 const BENCHMARK_ROUTE_PATH = '/benchmark';
 const RUNWAY_ROUTE_PATH = '/runway';
 const ROUTE_QUERY_KEY = 'view';
-type PublicRoute = 'home' | 'benchmark' | 'runway';
+type PublicRoute = 'home' | 'benchmark' | 'runway' | 'sport-vision';
 
 const RAW_BASE_PATH = import.meta.env.BASE_URL || '/';
 const APP_BASE_PATH =
@@ -109,6 +110,8 @@ const getPublicRouteFromLocation = (pathname: string, search: string): PublicRou
   if (queryRoute === 'benchmark' || queryRoute === 'runway' || queryRoute === 'home') {
     return queryRoute;
   }
+  // Sport Vision opens only when its switch is on; otherwise the link shows home.
+  if (queryRoute === 'sport-vision') return sportVisionEnabled() ? 'sport-vision' : 'home';
   const normalizedPath = stripAppBasePath(pathname).toLowerCase();
   if (normalizedPath === BENCHMARK_ROUTE_PATH) return 'benchmark';
   if (normalizedPath === RUNWAY_ROUTE_PATH) return 'runway';
@@ -443,6 +446,10 @@ export const App = () => {
     navigateToPublicRoute('runway');
   };
 
+  const handleOpenSportVision = () => {
+    navigateToPublicRoute('sport-vision');
+  };
+
   const handleOpenCoachMode = () => {
     setGameState('coach');
   };
@@ -625,6 +632,14 @@ export const App = () => {
                 onBackToHome={handleReturnHome}
                 onStartBenchmark={() => handleGameStart('reactionBenchmark')}
               />
+            ) : publicRoute === 'sport-vision' && sportVisionEnabled() ? (
+              <SportVisionScreen
+                selectedSport={selectedSport}
+                onSportChange={handleSportChange}
+                bodyControl={bodyModesEnabled() ? bodyControlPreference : undefined}
+                onBodyControlChange={handleBodyControlPreferenceChange}
+                onBack={handleReturnHome}
+              />
             ) : publicRoute === 'runway' ? (
               <PreGameRunway
                 selectedSport={selectedSport}
@@ -647,6 +662,7 @@ export const App = () => {
                 onOpenBenchmarkPage={handleOpenBenchmarkPage}
                 onOpenRunway={handleOpenRunway}
                 onOpenCoachMode={handleOpenCoachMode}
+                onOpenSportVision={sportVisionEnabled() ? handleOpenSportVision : undefined}
                 isFirstRun={!isFirstRunComplete}
                 stats={statsSnapshot}
                 playerName={profile?.display_name || user?.email?.split('@')[0] || 'You'}

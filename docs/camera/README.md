@@ -69,6 +69,7 @@ Build-time Vite values. Changing one needs a new build.
 | `VITE_ENABLE_HEAD_SCAN_CHECK` | off (added on `feat/head-scan-check`) | experimental Scan Check by head turn for a body Peripheral Pulse; needs body modes too. Keep off in production until it passes phone tests |
 | `VITE_ENABLE_VOICE_LAB` | off (added on `feat/voice-commands`) | the preview voice lab at `?view=voice-lab`, adults only; fake adapter, never the microphone |
 | `VITE_ENABLE_VOICE_COMMANDS` | off (added on `feat/voice-commands`) | reserved for live voice; does nothing while `LIVE_MICROPHONE_APPROVED` is false |
+| `VITE_ENABLE_SPORT_VISION` | off (added on `feat/sport-vision-lab`) | Sport Vision eye warm-ups at `?view=sport-vision` and a home screen button. Camera play in it also needs body modes and the 18+ age group. See `docs/sport-vision/README.md` |
 | `VITE_LANDING_EXPERIMENT_VARIANT` | unset | landing page test, not camera |
 | `VITE_APP_ENV` | unset | environment label, not camera |
 
@@ -111,6 +112,7 @@ Build-time Vite values. Changing one needs a new build.
 | --- | --- | --- |
 | Age group is self-reported on the device | Anyone can pick 18 or over. A profile-level age step needs a database change | Guy |
 | No phone test of body play | Only automated tests so far | Guy, on a preview with `VITE_ENABLE_BODY_MODES=true` for Preview |
+| No phone test of Sport Vision | Only automated tests so far | Guy, on a preview with `VITE_ENABLE_SPORT_VISION=true` (and body modes for camera play) |
 | Preview switch unknown | The Vercel environment can't be read from here | Guy |
 | Down moves score 200 ms late | GameSpeed scores a body move when it is confirmed, so a squat (held 200 ms) is slower than a lean. Body bests are kept apart, but within body play the down cue is harder | Next build step |
 | Live voice not approved | Guy picked sound level only on 12-28. Shout on Cue is built on fake levels in the voice lab; the microphone stays off until he reviews it and approves the header change and LIVE_MICROPHONE_APPROVED in writing (voice-commands.md, last section). | Guy |
