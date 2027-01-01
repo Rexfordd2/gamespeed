@@ -143,6 +143,8 @@ async function startScan() {
   runFrames(150);
 }
 
+const LONGEST_WAIT = 0.99;
+
 let camera = fakeStream();
 
 beforeEach(() => {
@@ -188,7 +190,15 @@ describe('Scan Check by head turn in the body session', () => {
     expect(screen.queryByTestId('touch-or-lean-game')).toBeNull();
   });
 
-  it('a correct head turn after the cue shows a camera-estimated time', async () => {
+  it.each([
+    ['left', 0],
+    ['right', 0.99],
+  ] as const)('a correct head turn after a %s cue shows a camera-estimated time', async (side, sideRoll) => {
+    // Each round draws its wait, then its side. Use the longest wait, so the
+    // cue comes after startScan returns. At 2.0 to 2.3 s it was already on screen
+    // and nearly out of time by then, and the turn rightly counted as missed.
+    let draws = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => (draws++ % 2 === 0 ? LONGEST_WAIT : sideRoll));
     renderSession(true);
     await startScan();
     let cue: string | null = null;
@@ -196,9 +206,9 @@ describe('Scan Check by head turn in the body session', () => {
       runFrames(1);
       cue = screen.queryByTestId('head-scan-cue')?.getAttribute('aria-label') ?? null;
     }
-    expect(cue).toMatch(/Cue on the (left|right)/);
+    expect(cue).toBe(`Cue on the ${side}`);
     runFrames(9);
-    pose = { yawDeg: cue === 'Cue on the left' ? -25 : 25 };
+    pose = { yawDeg: side === 'left' ? -25 : 25 };
     runFrames(10);
     expect(screen.getByTestId('head-scan-big').textContent).toMatch(/^\d+ ms$/);
   });
