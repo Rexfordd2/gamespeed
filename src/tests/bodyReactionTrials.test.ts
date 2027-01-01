@@ -27,7 +27,7 @@ import {
   recordRound,
 } from '../utils/sessionStats';
 import { getStatsGroupSummary, getSportTrendSummaries } from '../utils/readinessMetrics';
-import { estimatePercentileForRound, getFriendLeaderboard, getLatestBenchmarkRound } from '../utils/progression';
+import { getLatestBenchmarkRound, getPersonalRoundRank } from '../utils/progression';
 import { bodyModeAccess, resolveInputMethodForRound } from '../utils/ageGate';
 import type { GameResult } from '../types/game';
 
@@ -177,12 +177,11 @@ describe('body trial storage and separation', () => {
     expect(round.meta?.bodyTrial).toBeUndefined();
   });
 
-  it('leaves touch bests, history summaries and the leaderboard as they were', () => {
+  it('leaves touch bests, history summaries and the latest benchmark as they were', () => {
     recordRound(touchBenchmark());
     const before = loadStats();
     const summaryBefore = getStatsGroupSummary(before);
     const trendsBefore = getSportTrendSummaries(before);
-    const boardBefore = getFriendLeaderboard(before, 'You', 'reactionBenchmark');
 
     recordRound(bodyResult('simple', [250, 260, 270]));
     recordRound(bodyResult('choice', [300, 310, 320]));
@@ -190,7 +189,6 @@ describe('body trial storage and separation', () => {
     expect(after.pbs.reactionBenchmark).toEqual(before.pbs.reactionBenchmark);
     expect(getStatsGroupSummary(after)).toEqual(summaryBefore);
     expect(getSportTrendSummaries(after)).toEqual(trendsBefore);
-    expect(getFriendLeaderboard(after, 'You', 'reactionBenchmark')).toEqual(boardBefore);
     expect(getLatestBenchmarkRound(after)?.meta?.inputMethod).toBeUndefined();
   });
 
@@ -229,9 +227,8 @@ describe('body trial storage and separation', () => {
     recordRound(touchBenchmark({ score: 2, misses: 18 }));
     recordRound(touchBenchmark({ score: 3, misses: 17 }));
     const lone = recordRound(bodyResult('simple', [250, 260, 270]));
-    // With no other round in its group, the estimate falls back to its own numbers.
-    const fallback = Math.round(Math.max(18, Math.min(97, lone.accuracy * 0.55 + Math.min(lone.score, 55) * 0.8)));
-    expect(estimatePercentileForRound(lone, loadStats())).toBe(fallback);
+    // Nothing else in its group, so there is nothing to rank against.
+    expect(getPersonalRoundRank(lone, loadStats())).toMatchObject({ total: 1, label: 'First saved round' });
   });
 
   it('labels group keys plainly', () => {

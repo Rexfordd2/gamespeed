@@ -37,11 +37,11 @@ Roadmap step 5, GameSpeed side. Branch `feat/body-reaction-trials`, on top of
 - Body trial rounds have no `benchmarkScore`: the touch composite score is not
   used for camera estimates. The median is only stored with 3 or more valid
   rounds.
-- Touch personal bests, the friend leaderboard shell, the latest benchmark on
-  the start screen, the stats summary and sport trends leave body rounds out.
+- Touch personal bests, the latest benchmark on the start screen, the stats
+  summary and sport trends leave body rounds out.
 - Body bests are grouped by trial kind and cue style. Body Reaction Benchmark
   rounds from before these trials (any move was a hit, timed differently) are
-  their own "Earlier body rounds" group. Percentile estimates compare a round
+  their own "Earlier body rounds" group. The personal rank compares a round
   only with its own group.
 
 ## Switches

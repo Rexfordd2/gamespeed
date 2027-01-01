@@ -7,13 +7,12 @@ import { FirstRunSelection, GameModeType, GameResult, GameStats } from '../types
 import { motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  PercentileBadge,
+  PersonalRoundRank,
   RoundProgressDelta,
   buildShareScoreCardText,
-  estimatePercentileForRound,
   getDailyStreak,
   getModeLabel,
-  getPercentileBadge,
+  getPersonalRoundRank,
   getRecentHistory,
   getWeeklyChallenge,
 } from '../utils/progression';
@@ -158,9 +157,8 @@ export const EndScreen = ({
   const dailyStreak = getDailyStreak(stats);
   const weeklyChallenge = getWeeklyChallenge(stats);
   const latestRound = getLastRoundForResult(stats, result);
-  const percentileBadge: PercentileBadge = latestRound
-    ? getPercentileBadge(estimatePercentileForRound(latestRound, stats))
-    : getPercentileBadge(Math.max(5, Math.min(99, Math.round(accuracy * 0.8))));
+  const personalRank: PersonalRoundRank | null = latestRound ? getPersonalRoundRank(latestRound, stats) : null;
+  const rankTone = personalRank?.tone ?? theme.targetColor;
 
   useEffect(() => {
     setChecklist(prev => ({
@@ -229,7 +227,7 @@ export const EndScreen = ({
   };
 
   const handleCopyScoreCard = async () => {
-    if (!latestRound) return;
+    if (!latestRound || !personalRank) return;
     trackConversionEvent('share_score_click', {
       mode: latestRound.mode,
       score: latestRound.score,
@@ -238,7 +236,7 @@ export const EndScreen = ({
     });
     const content = buildShareScoreCardText({
       round: latestRound,
-      badge: percentileBadge,
+      personalRank,
       dailyStreak,
       newPb: roundProgressDelta?.newPb ?? false,
     });
@@ -280,15 +278,20 @@ export const EndScreen = ({
                 <span>Final Score</span>: {result.score}
               </p>
             </div>
-            <div className="rounded-2xl px-3.5 py-3 text-right" style={{ backgroundColor: `${percentileBadge.tone}18`, border: `1px solid ${percentileBadge.tone}66` }}>
-              <p className="text-[10px] uppercase tracking-[0.16em] opacity-75" style={{ color: theme.textColor }}>Instinct tier</p>
-              <p className="font-display text-2xl font-black" style={{ color: percentileBadge.tone }}>{percentileBadge.label}</p>
+            <div className="rounded-2xl px-3.5 py-3 text-right" style={{ backgroundColor: `${rankTone}18`, border: `1px solid ${rankTone}66` }}>
+              <p className="text-[10px] uppercase tracking-[0.16em] opacity-75" style={{ color: theme.textColor }}>Your saved rounds</p>
+              <p className="font-display mt-1 text-lg leading-tight font-black" style={{ color: rankTone }}>{personalRank?.label ?? 'Not saved'}</p>
               <p className="text-xs font-semibold mt-0.5" style={{ color: theme.textColor }}>
                 Accuracy {readiness?.decisionAccuracyPct ?? accuracy}%
               </p>
               <p className="text-xs mt-1" style={{ color: theme.textColor, opacity: 0.78 }}>
-                Late {readiness?.lateDecisionRatePct ?? 0}% | Streak {readiness?.streakQualityPct ?? result.bestStreak}
+                Late {readiness?.lateDecisionRatePct ?? 0}% | Best streak {result.bestStreak}
               </p>
+              {readiness && (
+                <p className="text-xs mt-1" style={{ color: theme.textColor, opacity: 0.78 }}>
+                  Streak quality {readiness.streakQualityPct}%
+                </p>
+              )}
             </div>
           </div>
 

@@ -1,9 +1,4 @@
 import { GameModeType } from '../types/game';
-import {
-  socialProofStats,
-  socialProofTestimonials,
-} from './credibilityContent';
-
 export type LandingPersona = 'athlete' | 'gamer';
 
 interface HeroPersonaContent {
@@ -15,12 +10,6 @@ interface HeroPersonaContent {
 interface WhyPoint {
   title: string;
   body: string;
-}
-
-interface Testimonial {
-  quote: string;
-  author: string;
-  role: string;
 }
 
 interface FaqItem {
@@ -75,8 +64,6 @@ export interface LandingContent {
   socialProof: {
     heading: string;
     benchmarkFraming: string;
-    proofStats: { label: string; value: string }[];
-    testimonials: Testimonial[];
   };
   progression: {
     heading: string;
@@ -141,7 +128,7 @@ export const landingContent: LandingContent = {
     heading: 'First Hunt Preview',
     body:
       'Check readiness, train a weakness, then beat yesterday. Every session ends with measurable feedback — not guesswork.',
-    shellLabel: 'Instinct Lab Shell',
+    shellLabel: 'Instinct Lab',
     metrics: [
       { label: 'Round length', value: '45-60 sec' },
       { label: 'Tracked signals', value: 'Speed + Accuracy + Consistency' },
@@ -208,11 +195,9 @@ export const landingContent: LandingContent = {
     },
   },
   socialProof: {
-    heading: 'Proof and Benchmarks',
+    heading: 'Your baseline comes first',
     benchmarkFraming:
       'Use Panther Readiness as a personal baseline, then compare week-over-week trend lines instead of chasing random one-off highs.',
-    proofStats: socialProofStats,
-    testimonials: socialProofTestimonials,
   },
   progression: {
     heading: 'Deeper Into the Rainforest',

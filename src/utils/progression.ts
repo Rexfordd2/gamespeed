@@ -1,5 +1,6 @@
 import { bodyBestGroupKey } from '../input/bodyReactionTrials';
 import { GameModeType, GameResult, GameStats, StoredRound } from '../types/game';
+import { isBodyRound, isSoundOnlyRound } from './sessionStats';
 import { MODE_ORDER, gameModes, isModePlayable } from './gameModes';
 import { getExperienceName } from '../config/animalInstincts';
 import { performanceColors } from '../config/designTokens';
@@ -30,16 +31,13 @@ export type WeeklyChallenge = {
   completed: boolean;
 };
 
-export type PercentileBadge = {
-  percentile: number;
+/** Where a round sits among the player's own saved rounds. Never a comparison with other people. */
+export type PersonalRoundRank = {
+  rank: number;
+  total: number;
+  /** "2nd of 5", or "First saved round" when there is nothing to compare with. */
   label: string;
   tone: string;
-};
-
-export type LeaderboardEntry = {
-  name: string;
-  score: number;
-  isYou?: boolean;
 };
 
 export type RoundProgressDelta = {
@@ -166,48 +164,31 @@ export const getModeUnlockStatuses = (stats: GameStats): ModeUnlockStatus[] => {
 export const isModeUnlocked = (stats: GameStats, mode: GameModeType): boolean =>
   getModeUnlockStatuses(stats).find(status => status.mode === mode)?.unlocked ?? false;
 
-export const estimatePercentileForRound = (round: StoredRound, stats: GameStats): number => {
-  // Compare like with like: touch with touch, and body rounds only with the same body trial group.
-  const group = (item: StoredRound) =>
-    item.meta?.inputMethod === 'body' ? bodyBestGroupKey(item) : 'touch';
-  const modeRounds = stats.rounds.filter(item => item.mode === round.mode && group(item) === group(round));
-  if (modeRounds.length < 2) {
-    const fallback = Math.round(
-      Math.max(18, Math.min(97, round.accuracy * 0.55 + Math.min(round.score, 55) * 0.8)),
-    );
-    return fallback;
+const ordinal = (value: number): string => {
+  const lastTwo = value % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${value}th`;
+  return `${value}${{ 1: 'st', 2: 'nd', 3: 'rd' }[value % 10] ?? 'th'}`;
+};
+
+export const getPersonalRoundRank = (round: StoredRound, stats: GameStats): PersonalRoundRank => {
+  // Compare like with like: touch with touch, sound-only with sound-only, and
+  // body rounds only with the same body trial group.
+  const group = (item: StoredRound) => {
+    if (isBodyRound(item)) return bodyBestGroupKey(item);
+    return isSoundOnlyRound(item) ? 'soundOnly' : 'touch';
+  };
+  const peers = stats.rounds.filter(item => item.mode === round.mode && group(item) === group(round));
+  if (peers.length < 2) {
+    return { rank: 1, total: 1, label: 'First saved round', tone: performanceColors.bioluminescent };
   }
-  const currentSignal = roundSignal(round);
-  const sorted = modeRounds.map(roundSignal).sort((a, b) => a - b);
-  const betterOrEqual = sorted.filter(value => value <= currentSignal).length;
-  return Math.max(5, Math.min(99, Math.round((betterOrEqual / sorted.length) * 100)));
-};
-
-export const getPercentileBadge = (percentile: number): PercentileBadge => {
-  if (percentile >= 95) return { percentile, label: 'APEX', tone: performanceColors.green };
-  if (percentile >= 85) return { percentile, label: 'PREDATOR', tone: performanceColors.cognition };
-  if (percentile >= 70) return { percentile, label: 'HUNT', tone: performanceColors.bioluminescent };
-  if (percentile >= 50) return { percentile, label: 'CANOPY', tone: performanceColors.amber };
-  return { percentile, label: 'TRAIL', tone: '#fb923c' };
-};
-
-export const getFriendLeaderboard = (
-  stats: GameStats,
-  playerName = 'You',
-  activeMode?: GameModeType,
-): LeaderboardEntry[] => {
-  // Placeholder leaderboard shell until live multiplayer rankings are available.
-  const preferredMode = activeMode ?? 'quickTap';
-  const yourScore = stats.pbs[preferredMode]?.score ?? 0;
-  const seed = Math.max(18, yourScore);
-  const entries: LeaderboardEntry[] = [
-    { name: 'Kai', score: seed + 8 },
-    { name: 'Rhea', score: seed + 4 },
-    { name: playerName, score: yourScore, isYou: true },
-    { name: 'Milo', score: Math.max(0, seed - 3) },
-    { name: 'Jules', score: Math.max(0, seed - 7) },
-  ];
-  return entries.sort((a, b) => b.score - a.score);
+  const signal = roundSignal(round);
+  const rank = 1 + peers.filter(item => roundSignal(item) > signal).length;
+  return {
+    rank,
+    total: peers.length,
+    label: `${ordinal(rank)} of ${peers.length}`,
+    tone: rank === 1 ? performanceColors.green : performanceColors.bioluminescent,
+  };
 };
 
 const toShareDate = (ts: number) =>
@@ -215,12 +196,12 @@ const toShareDate = (ts: number) =>
 
 export const buildShareScoreCardText = ({
   round,
-  badge,
+  personalRank,
   dailyStreak,
   newPb,
 }: {
   round: StoredRound;
-  badge: PercentileBadge;
+  personalRank: PersonalRoundRank;
   dailyStreak: number;
   newPb: boolean;
 }) => {
@@ -228,7 +209,9 @@ export const buildShareScoreCardText = ({
   const lines = [
     `GameSpeed ${toShareDate(round.ts)}`,
     headline,
-    `Badge: ${badge.label} (${badge.percentile}th percentile)`,
+    personalRank.total > 1
+      ? `${ordinal(personalRank.rank)} of my last ${personalRank.total} saved rounds in this mode`
+      : 'First saved round in this mode',
     `Best streak: ${round.bestStreak}`,
     dailyStreak > 0 ? `Daily streak: ${dailyStreak} day${dailyStreak === 1 ? '' : 's'}` : 'Daily streak: started',
     newPb ? 'Result: new personal best' : 'Result: session complete',
