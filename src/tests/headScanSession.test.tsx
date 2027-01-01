@@ -191,6 +191,10 @@ describe('Scan Check by head turn in the body session', () => {
   it('a correct head turn after the cue shows a camera-estimated time', async () => {
     renderSession(true);
     await startScan();
+    // startScan runs a fixed number of frames, so a short random wait can leave
+    // a cue already most of the way through its response window. Let that round
+    // finish and time the turn against the next cue, drawn fresh.
+    for (let i = 0; i < 400 && screen.queryByTestId('head-scan-cue'); i += 1) runFrames(1);
     let cue: string | null = null;
     for (let i = 0; i < 400 && !cue; i += 1) {
       runFrames(1);
