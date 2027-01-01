@@ -9,7 +9,7 @@
   - [ ] (optional) `VITE_APP_ENV=production`
   - [ ] (optional) `VITE_LANDING_EXPERIMENT_VARIANT` (`A`, `B`, or `C`) if forcing a variant
 - [ ] Supabase auth redirect URLs include the production domain and local dev URL.
-- [ ] Placeholder social proof/testimonial content reviewed in `src/content/credibilityContent.ts`.
+- [x] Invented social proof and testimonials removed; add real, consented ones only.
 - [ ] SEO metadata reviewed in `index.html` (title, description, OG, Twitter, favicon).
 - [ ] Quality gates pass locally:
   - [ ] `npm run lint`

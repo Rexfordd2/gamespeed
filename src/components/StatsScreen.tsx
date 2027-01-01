@@ -153,7 +153,7 @@ export const StatsScreen = ({ onClose, stats }: StatsScreenProps) => {
               Runway completions logged: {groupedSummary.recovery.runwayCompletionsCount}
             </p>
             <p className="text-sm" style={{ color: theme.textColor }}>
-              Sleep check-in correlation: {groupedSummary.recovery.sleepCorrelationState === 'available' ? 'available' : 'pending placeholder (collect more data)'}
+              Sleep check-in correlation: {groupedSummary.recovery.sleepCorrelationState === 'available' ? 'available' : 'not enough data yet'}
             </p>
           </div>
         </section>
