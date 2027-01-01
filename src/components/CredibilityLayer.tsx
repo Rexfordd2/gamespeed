@@ -1,8 +1,5 @@
 import { useTheme } from '../context/ThemeContext';
-import {
-  scoreBands,
-  workflowSteps,
-} from '../content/credibilityContent';
+import { recordedSignals, workflowSteps } from '../content/credibilityContent';
 
 export const CredibilityLayer = () => {
   const { theme } = useTheme();
@@ -15,26 +12,33 @@ export const CredibilityLayer = () => {
         backgroundColor: 'rgba(5, 12, 18, 0.78)',
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold sm:text-2xl" style={{ color: theme.textColor }}>
-          How to read your benchmark
-        </h2>
-        <span
-          className="rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]"
-          style={{
-            color: theme.targetColor,
-            borderColor: `${theme.targetColor}5a`,
-            backgroundColor: `${theme.targetColor}14`,
-          }}
-        >
-          Performance-first framework
-        </span>
-      </div>
+      <h2 className="text-xl font-bold sm:text-2xl" style={{ color: theme.textColor }}>
+        What the Benchmark Records
+      </h2>
 
       <p className="mt-2 text-sm leading-relaxed sm:text-base" style={{ color: theme.textColor, opacity: 0.82 }}>
-        These bands are directional guidance, not a ranking against other people. Your own trend on the same setup is
-        the number that matters.
+        Each benchmark round records these signals from your own taps.
       </p>
+
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
+        {recordedSignals.map(item => (
+          <article
+            key={item.signal}
+            className="rounded-2xl border p-4"
+            style={{
+              borderColor: `${theme.targetColor}32`,
+              backgroundColor: 'rgba(4, 10, 14, 0.84)',
+            }}
+          >
+            <h3 className="text-sm font-semibold leading-relaxed" style={{ color: theme.textColor }}>
+              {item.signal}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed sm:text-sm" style={{ color: theme.textColor, opacity: 0.78 }}>
+              {item.description}
+            </p>
+          </article>
+        ))}
+      </div>
 
       <div className="mt-6 grid gap-3 lg:grid-cols-[1.1fr_0.9fr]">
         <article
@@ -53,27 +57,12 @@ export const CredibilityLayer = () => {
           </p>
 
           <h3 className="mt-4 text-base font-semibold sm:text-lg" style={{ color: theme.textColor }}>
-            Score interpretation
+            Latency disclaimer
           </h3>
-          <div className="mt-2 space-y-2">
-            {scoreBands.map(band => (
-              <div
-                key={band.band}
-                className="rounded-xl border px-3 py-2.5"
-                style={{
-                  borderColor: `${theme.targetColor}2d`,
-                  backgroundColor: 'rgba(3, 10, 14, 0.72)',
-                }}
-              >
-                <p className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: theme.textColor, opacity: 0.7 }}>
-                  {band.band} • {band.range}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed sm:text-sm" style={{ color: theme.textColor, opacity: 0.84 }}>
-                  {band.interpretation}
-                </p>
-              </div>
-            ))}
-          </div>
+          <p className="mt-2 text-sm leading-relaxed" style={{ color: theme.textColor, opacity: 0.82 }}>
+            Input and display latency vary by device, refresh rate, browser state, and background load. Compare scores on
+            the same setup for the most reliable trend.
+          </p>
         </article>
 
         <article
@@ -84,14 +73,6 @@ export const CredibilityLayer = () => {
           }}
         >
           <h3 className="text-base font-semibold sm:text-lg" style={{ color: theme.textColor }}>
-            Latency disclaimer
-          </h3>
-          <p className="mt-2 text-sm leading-relaxed" style={{ color: theme.textColor, opacity: 0.82 }}>
-            Input and display latency vary by device, refresh rate, browser state, and background load. Compare scores on
-            the same setup for the most reliable trend.
-          </p>
-
-          <h3 className="mt-4 text-base font-semibold sm:text-lg" style={{ color: theme.textColor }}>
             How GameSpeed Works
           </h3>
           <ul className="mt-2 space-y-2">
