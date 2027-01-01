@@ -1,4 +1,10 @@
 import { GameModeType } from '../types/game';
+import {
+  BenchmarkFact,
+  benchmarkProtocolFacts,
+  evidenceStatement,
+} from './credibilityContent';
+
 export type LandingPersona = 'athlete' | 'gamer';
 
 interface HeroPersonaContent {
@@ -64,6 +70,8 @@ export interface LandingContent {
   socialProof: {
     heading: string;
     benchmarkFraming: string;
+    protocolFacts: BenchmarkFact[];
+    evidenceStatement: string;
   };
   progression: {
     heading: string;
@@ -195,9 +203,11 @@ export const landingContent: LandingContent = {
     },
   },
   socialProof: {
-    heading: 'Your baseline comes first',
+    heading: 'How the Benchmark Works',
     benchmarkFraming:
       'Use Panther Readiness as a personal baseline, then compare week-over-week trend lines instead of chasing random one-off highs.',
+    protocolFacts: benchmarkProtocolFacts,
+    evidenceStatement,
   },
   progression: {
     heading: 'Deeper Into the Rainforest',
