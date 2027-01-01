@@ -2,11 +2,21 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { SportType } from '../config/sports';
 import { useTheme } from '../context/ThemeContext';
 import type { TrialCameraFrame } from './BodyReactionTrials';
+import type { MovementEngineState } from '../input/movementEngine';
 import { MARKER_FILL, MARKER_LABEL } from '../vision/ballArt';
+import {
+  MOVE_HOW,
+  MOVE_LABEL,
+  TRACKING_TEXT,
+  isNeutral,
+  neededMoves,
+  noticeText,
+  trackingLevel,
+} from '../vision/cameraHelp';
 import type { Viewport } from '../vision/flight';
 import { renderVisionFrame } from '../vision/render';
 import { createVisionSession, type VisionSessionSnapshot } from '../vision/session';
-import type { TrialOutcome, VisionInput, VisionTrial } from '../vision/types';
+import type { MoveAnswer, TrialOutcome, VisionInput, VisionTrial } from '../vision/types';
 
 interface SportVisionPlayProps {
   trials: readonly VisionTrial[];
@@ -17,13 +27,18 @@ interface SportVisionPlayProps {
   /** Camera play: one call per animation frame from the camera session. */
   subscribeFrames?: (listener: (frame: TrialCameraFrame) => void) => () => void;
   onRecalibrate?: () => void;
+  /** Camera play: show the camera picture large during the move check. */
+  onLargePreview?: (large: boolean) => void;
 }
 
 /** The player can be out of view this long before the ball waits. */
 const OUT_OF_VIEW_PAUSE_MS = 300;
 const FALLBACK_VIEWPORT: Viewport = { width: 390, height: 700 };
+/** How long a "move read" line stays up. */
+const READ_FLASH_MS = 1200;
+const NOTICE_MS = 2200;
 
-export const outcomeText = (outcome: TrialOutcome): string => {
+export const outcomeText = (outcome: TrialOutcome, input: VisionInput = 'touch'): string => {
   const ms = (value: number) => `${Math.abs(value)} ms ${value < 0 ? 'early' : 'late'}`;
   switch (outcome.status) {
     case 'perfect':
@@ -44,13 +59,15 @@ export const outcomeText = (outcome: TrialOutcome): string => {
       return outcome.leadMs !== undefined && outcome.leadMs > 0 ? `Right: called ${outcome.leadMs} ms before it got there` : 'Right';
     case 'wrong':
       if (outcome.found !== undefined) return `None found`;
+      if (outcome.moved && outcome.expected)
+        return `Wrong way: ${MOVE_LABEL[outcome.moved].toLowerCase()} read, this one needed ${MOVE_LABEL[outcome.expected].toLowerCase()}`;
       return 'Wrong one';
     case 'correctLeave':
       return 'Good leave';
     case 'chased':
       return 'Chased it: that one was a leave';
     case 'missed':
-      return 'Missed';
+      return input === 'body' ? 'No move read in time' : 'Missed';
     case 'falseStart':
       return 'Too early';
     case 'void':
@@ -74,6 +91,7 @@ export const SportVisionPlay = ({
   onExit,
   subscribeFrames,
   onRecalibrate,
+  onLargePreview,
 }: SportVisionPlayProps) => {
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -83,6 +101,17 @@ export const SportVisionPlay = ({
   const [view, setView] = useState<VisionSessionSnapshot>(() => session.snapshot());
   const [paused, setPaused] = useState(false);
   const [outOfView, setOutOfView] = useState(false);
+  // Camera play starts with a short check that each move is read.
+  const cameraPlay = input === 'body' && !!subscribeFrames;
+  const [practicing, setPracticing] = useState(cameraPlay);
+  const practicingRef = useRef(practicing);
+  practicingRef.current = practicing;
+  const moves = useMemo(() => neededMoves(trials), [trials]);
+  const [practiced, setPracticed] = useState<readonly MoveAnswer[]>([]);
+  const [live, setLive] = useState<MovementEngineState | null>(null);
+  const liveKeyRef = useRef('');
+  const [lastRead, setLastRead] = useState<{ move: MoveAnswer; at: number } | null>(null);
+  const [noticeLine, setNoticeLine] = useState<string | null>(null);
   const viewKeyRef = useRef('');
   const finishedRef = useRef(false);
   const outOfViewSinceRef = useRef<number | null>(null);
@@ -94,7 +123,7 @@ export const SportVisionPlay = ({
   );
 
   const publish = useCallback((snapshot: VisionSessionSnapshot) => {
-    const key = `${snapshot.phase}|${snapshot.trialIndex}|${snapshot.outcomes.length}|${snapshot.picks.join(',')}`;
+    const key = `${snapshot.phase}|${snapshot.trialIndex}|${snapshot.outcomes.length}|${snapshot.picks.join(',')}|${snapshot.notice?.at ?? ''}`;
     if (key !== viewKeyRef.current) {
       viewKeyRef.current = key;
       setView(snapshot);
@@ -136,6 +165,7 @@ export const SportVisionPlay = ({
 
   // The judge's clock runs on every animation frame.
   useEffect(() => {
+    if (practicing) return undefined;
     session.start(performance.now());
     finishedRef.current = false;
     let raf = 0;
@@ -153,13 +183,26 @@ export const SportVisionPlay = ({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [input, publish, reduceMotion, session, sport]);
+  }, [input, practicing, publish, reduceMotion, session, sport]);
 
   // Camera play: moves come from the movement engine; the ball waits while the player is out of view.
   useEffect(() => {
     if (!subscribeFrames) return undefined;
     return subscribeFrames(frame => {
       const state = frame.state;
+      if (state) {
+        const liveKey = `${state.status}|${state.lane}|${state.jump}|${state.squat}`;
+        if (liveKey !== liveKeyRef.current) {
+          liveKeyRef.current = liveKey;
+          setLive(state);
+        }
+      }
+      if (frame.event) {
+        const move = frame.event.direction;
+        setLastRead({ move, at: frame.nowMs });
+        if (practicingRef.current) setPracticed(previous => (previous.includes(move) ? previous : [...previous, move]));
+      }
+      if (practicingRef.current) return;
       if (state) {
         if (state.status !== 'ready') {
           outOfViewSinceRef.current ??= frame.nowMs;
@@ -179,6 +222,32 @@ export const SportVisionPlay = ({
       if (frame.event) publish(session.move(frame.event.direction, frame.event.startedAtMs, frame.nowMs));
     });
   }, [publish, session, subscribeFrames]);
+
+  useEffect(() => {
+    if (!lastRead) return undefined;
+    const id = window.setTimeout(() => setLastRead(null), READ_FLASH_MS);
+    return () => window.clearTimeout(id);
+  }, [lastRead]);
+
+  useEffect(() => {
+    const notice = view.notice;
+    if (!notice) {
+      setNoticeLine(null);
+      return undefined;
+    }
+    setNoticeLine(noticeText(notice));
+    const id = window.setTimeout(() => setNoticeLine(null), NOTICE_MS);
+    return () => window.clearTimeout(id);
+  }, [view.notice]);
+
+  useEffect(() => {
+    if (!cameraPlay) return undefined;
+    onLargePreview?.(practicing);
+    return () => onLargePreview?.(false);
+  }, [cameraPlay, onLargePreview, practicing]);
+
+  const allPracticed = moves.every(move => practiced.includes(move));
+  const startSet = () => setPracticing(false);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (input !== 'touch' || paused) return;
@@ -222,6 +291,97 @@ export const SportVisionPlay = ({
     return '';
   })();
 
+  const level = trackingLevel(live);
+  const levelColor = level === 'good' ? '#4ade80' : level === 'hold' ? '#facc15' : '#fca5a5';
+  const neutral = isNeutral(live);
+  const stance = (() => {
+    if (!live || live.status !== 'ready') return null;
+    if (live.jump) return 'Jump';
+    if (live.squat) return 'Squat';
+    if (live.lane < 0) return 'Leaning left';
+    if (live.lane > 0) return 'Leaning right';
+    return 'Middle';
+  })();
+  const trackingChip = (
+    <div
+      className="pointer-events-none inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs"
+      style={panelStyle}
+      role="status"
+      data-testid="sport-vision-tracking"
+    >
+      <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: levelColor }} />
+      <span>{TRACKING_TEXT[level]}</span>
+      {stance && <span className="opacity-70">· {stance}</span>}
+    </div>
+  );
+
+  if (practicing) {
+    return (
+      <div
+        className="fixed inset-0 z-40 select-none overflow-y-auto px-4 pb-8"
+        style={{ backgroundColor: '#020617', color: theme.textColor, paddingTop: 'max(16px, env(safe-area-inset-top))' }}
+        data-testid="sport-vision-practice"
+      >
+        <div className="mx-auto max-w-md text-center">
+          <h2 className="text-lg font-semibold">Check your moves</h2>
+          <p className="mt-1 text-sm opacity-80">Do each move once so you can see the camera reads you.</p>
+        </div>
+        {/* The camera picture shows here, between the title and the moves. */}
+        <div className="mx-auto mt-3 flex max-w-md justify-center">{trackingChip}</div>
+        <div className="mx-auto mt-[min(62vw,19rem)] max-w-md sm:mt-[22rem]">
+          <ul className="grid grid-cols-2 gap-2" aria-label="Moves to check">
+            {moves.map(move => {
+              const done = practiced.includes(move);
+              const flashing = lastRead?.move === move;
+              return (
+                <li
+                  key={move}
+                  className="rounded-xl px-3 py-2 text-left"
+                  style={{
+                    ...panelStyle,
+                    border: `1px solid ${done ? '#4ade80' : `${theme.textColor}2d`}`,
+                    backgroundColor: flashing ? 'rgba(74, 222, 128, 0.25)' : panelStyle.backgroundColor,
+                  }}
+                  data-testid={`practice-move-${move}`}
+                  data-done={done ? 'true' : 'false'}
+                >
+                  <p className="text-sm font-semibold">
+                    {done ? '✓ ' : ''}
+                    {MOVE_LABEL[move]}
+                  </p>
+                  <p className="text-xs opacity-75">{MOVE_HOW[move]}</p>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 min-h-5 text-center text-sm" aria-live="polite" data-testid="practice-read">
+            {lastRead
+              ? `${MOVE_LABEL[lastRead.move]} read. Now come back to the middle.`
+              : level === 'good' && !neutral
+                ? 'Come back to the middle to make the next move.'
+                : ''}
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={startSet} className="min-h-11 rounded-xl px-5 text-sm font-semibold" style={buttonStyle} data-testid="practice-start">
+              {allPracticed ? 'Start the set' : 'Skip and start'}
+            </button>
+            {onRecalibrate && (
+              <button type="button" onClick={onRecalibrate} className="min-h-11 rounded-xl px-4 text-sm" style={buttonStyle}>
+                Read my stance again
+              </button>
+            )}
+            <button type="button" onClick={onExit} className="min-h-11 rounded-xl px-4 text-sm" style={{ ...buttonStyle, backgroundColor: 'transparent' }}>
+              Exit
+            </button>
+          </div>
+          <p className="mt-4 text-center text-xs opacity-70">
+            Nothing reads? Check the phone is at chest height, the room is bright, and you are 2 to 3 metres (7 to 10 feet) back with shoulders and hips in the picture.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-40 select-none" style={{ backgroundColor: '#020617', touchAction: 'none' }} data-testid="sport-vision-play">
       <div ref={containerRef} className="absolute inset-0" onPointerDown={onPointerDown} data-testid="sport-vision-field">
@@ -235,7 +395,26 @@ export const SportVisionPlay = ({
           </p>
           {trial && <p className="mt-1 text-sm" data-testid="sport-vision-instruction">{trial.instruction}</p>}
         </div>
+        {cameraPlay && <div className="mt-2 flex justify-center">{trackingChip}</div>}
       </div>
+
+      {cameraPlay && !outOfView && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-20 px-4 text-center" aria-live="polite">
+          {noticeLine ? (
+            <p className="mx-auto inline-block max-w-sm rounded-xl px-3 py-2 text-sm" style={{ ...panelStyle, color: '#fde68a' }} data-testid="sport-vision-notice">
+              {noticeLine}
+            </p>
+          ) : lastRead ? (
+            <p className="mx-auto inline-block rounded-xl px-3 py-2 text-sm" style={{ ...panelStyle, color: '#86efac' }} data-testid="sport-vision-read">
+              {MOVE_LABEL[lastRead.move]} read
+            </p>
+          ) : level === 'good' && !neutral && view.phase === 'waiting' ? (
+            <p className="mx-auto inline-block rounded-xl px-3 py-2 text-sm" style={panelStyle}>
+              Back to the middle for the next ball
+            </p>
+          ) : null}
+        </div>
+      )}
 
       {hint && !showFeedback && (
         <p className="pointer-events-none absolute inset-x-0 top-[38%] text-center text-lg font-semibold" style={{ color: theme.textColor }} aria-live="polite">
@@ -250,7 +429,7 @@ export const SportVisionPlay = ({
           role="status"
           data-testid="sport-vision-feedback"
         >
-          {outcomeText(view.lastOutcome)}
+          {outcomeText(view.lastOutcome, input)}
         </p>
       )}
 
@@ -272,7 +451,13 @@ export const SportVisionPlay = ({
 
       {(paused || outOfView) && (
         <div className="absolute inset-x-0 top-[45%] mx-auto max-w-xs rounded-xl px-4 py-3 text-center text-sm" style={panelStyle} role="alert">
-          {outOfView ? 'Step back into view. The ball waits for you.' : 'Paused. That ball will be played again.'}
+          {outOfView
+            ? level === 'hold'
+              ? 'Stand in the middle and hold still while it reads your stance. The ball waits for you.'
+              : level === 'back'
+                ? 'Step back until your shoulders and hips show. The ball waits for you.'
+                : 'Step back into view. The ball waits for you.'
+            : 'Paused. That ball will be played again.'}
         </div>
       )}
 
@@ -284,7 +469,7 @@ export const SportVisionPlay = ({
         )}
         {input === 'body' && onRecalibrate && (
           <button type="button" onClick={onRecalibrate} className="min-h-11 rounded-xl px-4 text-sm" style={buttonStyle}>
-            Still reading again
+            Read my stance again
           </button>
         )}
         <button type="button" onClick={onExit} className="min-h-11 rounded-xl px-4 text-sm" style={{ ...buttonStyle, backgroundColor: 'transparent' }}>

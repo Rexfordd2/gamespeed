@@ -205,6 +205,9 @@ describe('camera frames', () => {
         <SportVisionPlay trials={[trial]} input="body" sport="soccer" onFinished={onFinished} onExit={() => {}} subscribeFrames={subscribeFrames} />
       </ThemeProvider>,
     );
+    // The move check comes first; the set starts on the button.
+    expect(screen.getByTestId('sport-vision-practice')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('practice-start'));
     const start = clock;
     const contact = start + trial.foreperiodMs + trial.balls[0].flight.durationMs;
 
@@ -221,5 +224,72 @@ describe('camera frames', () => {
     const event = { direction: trial.response.bodyAnswer, startedAtMs: replayContact, detectedAtMs: replayContact + 80 } as unknown as MovementEventV2;
     act(() => push?.({ nowMs: replayContact + 80, mediaTimeS: 0, state: readyState, event }));
     expect(screen.getByTestId('sport-vision-feedback')).toHaveTextContent('Perfect');
+  });
+
+  const readyAt = (lane: -1 | 0 | 1, extra: Partial<MovementEngineState> = {}) =>
+    ({ status: 'ready', lane, jump: false, squat: false, ...extra }) as unknown as MovementEngineState;
+
+  const mount = (trial = buildVisionTrial('incoming', 'soccer', 'body', 2, 5)) => {
+    let push: ((frame: TrialCameraFrame) => void) | null = null;
+    const onLargePreview = vi.fn();
+    render(
+      <ThemeProvider theme={jungleTheme}>
+        <SportVisionPlay
+          trials={[trial]}
+          input="body"
+          sport="soccer"
+          onFinished={() => {}}
+          onExit={() => {}}
+          subscribeFrames={listener => {
+            push = listener;
+            return () => {
+              push = null;
+            };
+          }}
+          onLargePreview={onLargePreview}
+        />
+      </ThemeProvider>,
+    );
+    return { trial, push: (frame: TrialCameraFrame) => act(() => push?.(frame)), onLargePreview };
+  };
+
+  it('the move check lights each move as the camera reads it, with the camera picture large', () => {
+    const { trial, push, onLargePreview } = mount();
+    if (trial.response.kind !== 'timing') throw new Error('incoming should be timing');
+    const needed = trial.response.bodyAnswer;
+    expect(onLargePreview).toHaveBeenLastCalledWith(true);
+    expect(screen.getByTestId('practice-start')).toHaveTextContent('Skip and start');
+    push({ nowMs: clock, mediaTimeS: 0, state: { status: 'calibrating' } as unknown as MovementEngineState, event: null });
+    expect(screen.getByTestId('sport-vision-tracking')).toHaveTextContent('hold still');
+    const event = { direction: needed, startedAtMs: clock, detectedAtMs: clock + 50 } as unknown as MovementEventV2;
+    push({ nowMs: clock + 50, mediaTimeS: 0, state: readyAt(needed === 'left' ? -1 : 1), event });
+    expect(screen.getByTestId(`practice-move-${needed}`)).toHaveAttribute('data-done', 'true');
+    expect(screen.getByTestId('practice-read')).toHaveTextContent('come back to the middle');
+    expect(screen.getByTestId('practice-start')).toHaveTextContent('Start the set');
+    fireEvent.click(screen.getByTestId('practice-start'));
+    expect(screen.getByTestId('sport-vision-play')).toBeInTheDocument();
+    expect(onLargePreview).toHaveBeenLastCalledWith(false);
+  });
+
+  it('during play the chip shows what the camera sees, and a move before the ball leaves is explained', () => {
+    const { trial, push } = mount();
+    if (trial.response.kind !== 'timing') throw new Error('incoming should be timing');
+    fireEvent.click(screen.getByTestId('practice-start'));
+    const start = clock;
+    push({ nowMs: start + 10, mediaTimeS: 0, state: readyAt(0), event: null });
+    expect(screen.getByTestId('sport-vision-tracking')).toHaveTextContent('Camera sees you');
+    const event = { direction: trial.response.bodyAnswer, startedAtMs: start + 20, detectedAtMs: start + 60 } as unknown as MovementEventV2;
+    push({ nowMs: start + 60, mediaTimeS: 0, state: readyAt(trial.response.bodyAnswer === 'left' ? -1 : 1), event });
+    expect(screen.getByTestId('sport-vision-notice')).toHaveTextContent('before the ball left');
+  });
+
+  it('while the stance is being read again, play waits with the right words', () => {
+    const { push } = mount();
+    fireEvent.click(screen.getByTestId('practice-start'));
+    const start = clock;
+    const calibrating = { status: 'calibrating' } as unknown as MovementEngineState;
+    push({ nowMs: start + 100, mediaTimeS: 0, state: calibrating, event: null });
+    push({ nowMs: start + 500, mediaTimeS: 0, state: calibrating, event: null });
+    expect(screen.getByRole('alert')).toHaveTextContent('hold still while it reads your stance');
   });
 });

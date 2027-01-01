@@ -106,12 +106,15 @@ export const SportVisionScreen = ({
   if (stage === 'play' && input === 'body') {
     const intro = [
       'For players 18 or over. Clear a safe space around you first. You will move fast.',
-      'Prop the phone up at chest height and stand 2 to 3 metres back, so your shoulders and hips are in view.',
-      `Your moves: lean left or right, jump (${profile.moves.up.toLowerCase()}), squat (${profile.moves.down.toLowerCase()}).`,
+      'Prop the phone up at about chest height in good light, then stand 2 to 3 metres (7 to 10 feet) back. Your shoulders and hips need to be in the picture.',
+      'Stand in the middle and hold still for a moment while it reads your stance. If you step nearer or farther, it reads your stance again.',
+      `Your moves: a big lean or a full step left or right, a real jump (${profile.moves.up.toLowerCase()}) and a deep squat (${profile.moves.down.toLowerCase()}). Small shifts are not read.`,
+      'After each move, come back to the middle. The camera reads the next move only from the middle.',
+      'Wait for the ball to leave before you move. A move before that is not counted, and the screen tells you so.',
+      'First you check each move once, so you can see the camera reads you. Then the set starts.',
       'Camera timing is an estimate and is kept apart from touch results.',
       SPORT_VISION_PRIVACY,
-    ];
-    return (
+    ];    return (
       <BodySwipeSession
         sensitivity={bodyControl?.sensitivity ?? 'medium'}
         gameProps={{ selectedSport, onGameOver: () => {}, onMainMenu: backToSetup }}
@@ -126,6 +129,7 @@ export const SportVisionScreen = ({
                 sport={selectedSport}
                 subscribeFrames={api.subscribeFrames}
                 onRecalibrate={api.onRecalibrate}
+                onLargePreview={api.setLargePreview}
                 onExit={api.onExit}
                 onFinished={done => {
                   api.onFinished();

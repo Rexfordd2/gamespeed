@@ -40,6 +40,18 @@ export const VISION_RULES = {
   pickPx: 90,
 } as const;
 
+/**
+ * Camera play: a move that was read but did not end the ball, so the screen can
+ * say why (too soon, before the ball left, or a move this ball does not take).
+ */
+export interface VisionNotice {
+  kind: 'tooSoon' | 'waitForBall' | 'notThisMove' | 'waitForVanish';
+  at: number;
+  moved: MoveAnswer;
+  /** notThisMove: the moves this ball does take. */
+  options?: readonly MoveAnswer[];
+}
+
 export type VisionPhase = 'waiting' | 'flight' | 'answer' | 'highlight' | 'tracking' | 'select' | 'feedback' | 'paused' | 'done';
 
 export interface BallTiming {
@@ -67,6 +79,8 @@ export interface VisionSessionSnapshot {
   outcomes: readonly TrialOutcome[];
   /** The last thing the player did, for drawing a tap marker. */
   lastTap: { x: number; y: number; at: number } | null;
+  /** Camera play: the last move that was read but not judged, and why. */
+  notice: VisionNotice | null;
 }
 
 export interface VisionSession {
@@ -108,6 +122,7 @@ export const createVisionSession = (
   let picks: number[] = [];
   let lastOutcome: TrialOutcome | null = null;
   let lastTap: VisionSessionSnapshot['lastTap'] = null;
+  let notice: VisionNotice | null = null;
   const outcomes: TrialOutcome[] = [];
 
   const current = () => trials[index] ?? null;
@@ -159,12 +174,14 @@ export const createVisionSession = (
       lastOutcome,
       outcomes,
       lastTap,
+      notice,
     };
   };
 
   const beginTrial = (nowMs: number) => {
     trialStartAt = nowMs;
     picks = [];
+    notice = null;
     phase = index >= trials.length ? 'done' : 'waiting';
   };
 
@@ -199,8 +216,14 @@ export const createVisionSession = (
     if (!trial || trial.response.kind !== 'timing') return;
     const errorMs = Math.round(responseAt - firstContact());
     const rules = input === 'body' ? VISION_RULES.bodyTiming : VISION_RULES.touchTiming;
-    if (input === 'body' && direction !== trial.response.bodyAnswer) {
-      finish({ status: 'wrong', points: 0, timingErrorMs: errorMs }, nowMs);
+    // Camera play: a move far too soon is not judged. The player is told and can
+    // come back to the middle and move again as the ball arrives.
+    if (input === 'body' && direction !== null && errorMs < -rules.windowMs) {
+      notice = { kind: 'tooSoon', at: nowMs, moved: direction };
+      return;
+    }
+    if (input === 'body' && direction !== null && direction !== trial.response.bodyAnswer) {
+      finish({ status: 'wrong', points: 0, timingErrorMs: errorMs, moved: direction, expected: trial.response.bodyAnswer }, nowMs);
       return;
     }
     if (onBall === false) {
@@ -217,13 +240,16 @@ export const createVisionSession = (
   const judgeRead = (answer: MoveAnswer, responseAt: number, nowMs: number) => {
     const trial = current();
     if (!trial || trial.response.kind !== 'read') return;
-    if (!trial.response.options.includes(answer)) return;
+    if (!trial.response.options.includes(answer)) {
+      notice = { kind: 'notThisMove', at: nowMs, moved: answer, options: trial.response.options };
+      return;
+    }
     const leadMs = Math.round(firstContact() - responseAt);
     const durationMs = trial.balls[0]?.flight.durationMs ?? 1000;
     if (answer === trial.response.answer) {
       finish({ status: 'correct', points: 60 + leadBonus(leadMs, durationMs), leadMs }, nowMs);
     } else {
-      finish({ status: 'wrong', points: 0, leadMs }, nowMs);
+      finish({ status: 'wrong', points: 0, leadMs, moved: answer, expected: trial.response.answer }, nowMs);
     }
   };
 
@@ -233,7 +259,7 @@ export const createVisionSession = (
     const leadMs = Math.round(firstContact() - responseAt);
     const durationMs = trial.balls[0]?.flight.durationMs ?? 1000;
     if (answer === trial.response.answer) finish({ status: 'correct', points: 60 + leadBonus(leadMs, durationMs), leadMs }, nowMs);
-    else finish({ status: 'wrong', points: 0, leadMs }, nowMs);
+    else finish({ status: 'wrong', points: 0, leadMs, moved: answer, expected: trial.response.answer }, nowMs);
   };
 
   const judgePredictTap = (point: { x: number; y: number }, nowMs: number) => {
@@ -427,11 +453,18 @@ export const createVisionSession = (
     const trial = current();
     if (!started || !trial || input !== 'body') return snapshot();
     tick(nowMs);
+    if (phase === 'waiting' && trial.response.kind !== 'track' && trial.response.kind !== 'color') {
+      notice = { kind: 'waitForBall', at: nowMs, moved: direction };
+      return snapshot();
+    }
     if (phase !== 'flight') return snapshot();
     // A move that began before the ball left does not count as a response; the
     // player has to wait for the ball.
     const at = Math.max(startedAtMs, 0);
-    if (!inFlight(at)) return snapshot();
+    if (!inFlight(at)) {
+      notice = { kind: 'waitForBall', at: nowMs, moved: direction };
+      return snapshot();
+    }
     const response = trial.response;
     switch (response.kind) {
       case 'timing':
@@ -442,7 +475,10 @@ export const createVisionSession = (
         break;
       case 'predict': {
         const hidden = hideAt();
-        if (hidden !== null && at < hidden) break;
+        if (hidden !== null && at < hidden) {
+          notice = { kind: 'waitForVanish', at: nowMs, moved: direction };
+          break;
+        }
         judgePredictMove(direction, at, nowMs);
         break;
       }
@@ -454,6 +490,7 @@ export const createVisionSession = (
         if (!answers) break;
         const picked = answers.indexOf(direction);
         if (picked >= 0) judgeFirst(picked, at, nowMs);
+        else notice = { kind: 'notThisMove', at: nowMs, moved: direction, options: answers };
         break;
       }
       default:

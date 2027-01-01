@@ -258,6 +258,43 @@ describe('judge: timing', () => {
     expect(session.move(trial.response.bodyAnswer, release - 30, release + 60).lastOutcome).toBeNull();
   });
 
+  it('body: a move before the ball leaves is not counted, and the player is told to wait', () => {
+    const trial = firstTrial('incoming', 'body');
+    if (trial.response.kind !== 'timing') throw new Error('incoming should be timing');
+    const { session, release } = startOne(trial, 'body');
+    session.tick(release - 200);
+    const early = session.move(trial.response.bodyAnswer, release - 250, release - 200);
+    expect(early.lastOutcome).toBeNull();
+    expect(early.notice?.kind).toBe('waitForBall');
+    session.tick(release + 50);
+    expect(session.move(trial.response.bodyAnswer, release - 30, release + 60).notice?.kind).toBe('waitForBall');
+  });
+
+  it('body: a move far too soon is not judged; a second move as it arrives scores', () => {
+    const trial = firstTrial('incoming', 'body');
+    if (trial.response.kind !== 'timing') throw new Error('incoming should be timing');
+    const answer = trial.response.bodyAnswer;
+    const { session, release, contact } = startOne(trial, 'body');
+    const tooSoonAt = contact - VISION_RULES.bodyTiming.windowMs - 200;
+    expect(tooSoonAt).toBeGreaterThan(release);
+    session.tick(tooSoonAt);
+    const first = session.move(answer, tooSoonAt, tooSoonAt + 60);
+    expect(first.lastOutcome).toBeNull();
+    expect(first.notice).toMatchObject({ kind: 'tooSoon', moved: answer });
+    session.tick(contact - 40);
+    expect(session.move(answer, contact - 20, contact + 60).lastOutcome?.status).toBe('perfect');
+  });
+
+  it('body: a wrong side records the move read and the move needed', () => {
+    const trial = firstTrial('incoming', 'body');
+    if (trial.response.kind !== 'timing') throw new Error('incoming should be timing');
+    const answer = trial.response.bodyAnswer;
+    const wrong = answer === 'left' ? 'right' : answer === 'right' ? 'left' : answer === 'up' ? 'down' : 'up';
+    const { session, contact } = startOne(trial, 'body');
+    session.tick(contact);
+    expect(session.move(wrong, contact, contact + 50).lastOutcome).toMatchObject({ status: 'wrong', moved: wrong, expected: answer });
+  });
+
   it('touch moves are ignored in a touch set and taps are ignored in a body set', () => {
     const trial = firstTrial('incoming');
     const touch = startOne(trial, 'touch');

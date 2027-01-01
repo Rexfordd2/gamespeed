@@ -138,6 +138,9 @@ export interface TrialOutcome {
   /** Tracker: targets found out of targets. */
   found?: number;
   of?: number;
+  /** Camera play: the move that was read, and the move the ball needed, when they differ. */
+  moved?: MoveAnswer;
+  expected?: MoveAnswer;
 }
 
 export const isScoredOutcome = (outcome: TrialOutcome) => outcome.status !== 'void';
