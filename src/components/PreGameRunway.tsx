@@ -149,7 +149,7 @@ export const PreGameRunway = ({ selectedSport, onBackToHome }: PreGameRunwayProp
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(3,8,12,0.7), rgba(2,8,10,0.9))',
+            'linear-gradient(180deg, rgba(13, 5, 2,0.7), rgba(10, 4, 1,0.9))',
         }}
       />
 
@@ -157,7 +157,7 @@ export const PreGameRunway = ({ selectedSport, onBackToHome }: PreGameRunwayProp
         <section
           className="rounded-3xl p-5 sm:p-7"
           style={{
-            backgroundColor: 'rgba(6, 12, 18, 0.84)',
+            backgroundColor: 'rgba(22, 8, 5, 0.84)',
             border: `1px solid ${sportConfig.accents.primary}55`,
             boxShadow: `0 16px 42px ${sportConfig.accents.glow}`,
           }}
@@ -180,7 +180,7 @@ export const PreGameRunway = ({ selectedSport, onBackToHome }: PreGameRunwayProp
               <div
                 className="mt-4 rounded-2xl p-3 text-sm"
                 style={{
-                  backgroundColor: 'rgba(2, 8, 12, 0.76)',
+                  backgroundColor: 'rgba(10, 4, 1, 0.76)',
                   border: `1px solid ${theme.textColor}2f`,
                   color: theme.textColor,
                   opacity: 0.84,
@@ -204,7 +204,7 @@ export const PreGameRunway = ({ selectedSport, onBackToHome }: PreGameRunwayProp
                       className="min-h-12 rounded-xl text-sm font-semibold"
                       style={{
                         color: theme.textColor,
-                        backgroundColor: selectedPreset === preset ? `${sportConfig.accents.primary}2c` : 'rgba(3, 10, 14, 0.66)',
+                        backgroundColor: selectedPreset === preset ? `${sportConfig.accents.primary}2c` : 'rgba(13, 5, 2, 0.66)',
                         border: `1px solid ${selectedPreset === preset ? `${sportConfig.accents.primary}bb` : `${theme.textColor}35`}`,
                       }}
                     >
@@ -249,7 +249,7 @@ export const PreGameRunway = ({ selectedSport, onBackToHome }: PreGameRunwayProp
                 <div
                   className="mt-4 rounded-2xl p-3.5"
                   style={{
-                    backgroundColor: 'rgba(2, 8, 12, 0.76)',
+                    backgroundColor: 'rgba(10, 4, 1, 0.76)',
                     border: `1px solid ${sportConfig.accents.secondary}66`,
                   }}
                 >
@@ -269,7 +269,7 @@ export const PreGameRunway = ({ selectedSport, onBackToHome }: PreGameRunwayProp
                       className="mt-1 w-full rounded-lg px-2.5 py-2 text-sm"
                       style={{
                         color: theme.textColor,
-                        backgroundColor: 'rgba(5, 12, 16, 0.86)',
+                        backgroundColor: 'rgba(19, 7, 4, 0.86)',
                         border: `1px solid ${theme.textColor}38`,
                       }}
                       rows={2}

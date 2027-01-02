@@ -27,12 +27,12 @@ const PublicNoticePage = ({ eyebrow, title, children, onBackToHome, testId }: Pu
       <JungleBackground variant="clearing" mist />
       <div
         className="absolute inset-0"
-        style={{ background: 'linear-gradient(180deg, rgba(2,8,6,0.72), rgba(2,8,6,0.92))' }}
+        style={{ background: 'linear-gradient(180deg, rgba(10, 4, 1,0.72), rgba(10, 4, 1,0.92))' }}
       />
       <main className="relative z-10 mx-auto flex w-full max-w-xl flex-col py-10 sm:py-16">
         <section
           className="rounded-3xl border p-5 sm:p-7"
-          style={{ borderColor: `${theme.targetColor}4a`, backgroundColor: 'rgba(5, 12, 18, 0.86)' }}
+          style={{ borderColor: `${theme.targetColor}4a`, backgroundColor: 'rgba(19, 7, 4, 0.86)' }}
         >
           <p
             className="text-[11px] font-semibold uppercase tracking-[0.16em]"

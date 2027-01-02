@@ -251,7 +251,7 @@ export const HeadScanCheck = ({
       {diagnostics && headView && (
         <dl
           className="fixed left-3 top-3 z-50 grid grid-cols-2 gap-x-3 rounded-xl px-3 py-2 text-left text-[11px]"
-          style={{ backgroundColor: 'rgba(2, 8, 12, 0.86)', ...border }}
+          style={{ backgroundColor: 'rgba(10, 4, 1, 0.86)', ...border }}
           data-testid="head-scan-diagnostics"
           aria-label="Head reading (preview only)"
         >
@@ -308,7 +308,7 @@ export const HeadScanSummaryCard = ({
   return (
     <div
       className="mx-auto mt-6 w-full max-w-sm rounded-2xl p-4"
-      style={{ color: theme.textColor, backgroundColor: 'rgba(2, 8, 12, 0.86)', ...border }}
+      style={{ color: theme.textColor, backgroundColor: 'rgba(10, 4, 1, 0.86)', ...border }}
       data-testid="head-scan-summary"
     >
       <h2 className="text-lg font-bold">Scan Check summary</h2>

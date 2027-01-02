@@ -20,7 +20,7 @@ export const LandingFaq = ({ content }: LandingFaqProps) => {
             className="rounded-2xl border px-3.5 py-3 sm:px-4"
             style={{
               borderColor: `${theme.targetColor}35`,
-              backgroundColor: 'rgba(6, 12, 16, 0.72)',
+              backgroundColor: 'rgba(22, 8, 5, 0.72)',
             }}
           >
             <summary className="cursor-pointer text-sm font-semibold sm:text-base" style={{ color: theme.textColor }}>

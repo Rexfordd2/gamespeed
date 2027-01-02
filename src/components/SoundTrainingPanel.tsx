@@ -31,7 +31,7 @@ export const SoundTrainingPanel = ({ settings, onChange }: SoundTrainingPanelPro
 
   const optionStyle = (isActive: boolean) => ({
     color: theme.textColor,
-    backgroundColor: isActive ? `${theme.targetColor}22` : 'rgba(2, 8, 12, 0.76)',
+    backgroundColor: isActive ? `${theme.targetColor}22` : 'rgba(10, 4, 1, 0.76)',
     border: `1px solid ${isActive ? `${theme.targetColor}bb` : `${theme.textColor}2d`}`,
   });
 

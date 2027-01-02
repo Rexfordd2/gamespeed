@@ -2,6 +2,7 @@ import { BodyTrialResultCard } from './BodyTrialResultCard';
 import { useTheme } from '../context/ThemeContext';
 import { JungleButton } from './JungleButton';
 import { JungleBackground } from './JungleBackground';
+import { PrimalSigil } from './primal/PrimalSigil';
 import { AuthPanel } from './AuthPanel';
 import { FirstRunSelection, GameModeType, GameResult, GameStats } from '../types/game';
 import { motion } from 'framer-motion';
@@ -264,14 +265,14 @@ export const EndScreen = ({
         <motion.div
           initial={{ y: 10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="mb-3 w-full rounded-3xl p-4 sm:mb-4 sm:p-6"
-          style={{ background: 'linear-gradient(180deg, rgba(11,20,24,0.82), rgba(4,12,18,0.88))', border: `1px solid ${theme.targetColor}4c` }}
+          className="primal-panel mb-3 w-full p-4 sm:mb-4 sm:p-6"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="primal-claws" aria-hidden="true" />
+          <div className="relative flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] uppercase tracking-[0.18em] opacity-65" style={{ color: theme.textColor }}>GameSpeed Score</p>
-              <p className="font-display mt-2 text-5xl leading-none font-black tabular-nums sm:text-7xl" style={{ color: theme.targetColor }}>{readiness?.readinessScore ?? accuracy}</p>
-              <p className="mt-2 text-sm font-semibold opacity-85" style={{ color: theme.textColor }}>{instinct.experienceName}</p>
+              <p className="primal-title font-display mt-2 text-6xl leading-none font-black italic tabular-nums sm:text-8xl">{readiness?.readinessScore ?? accuracy}</p>
+              <p className="mt-2 flex items-center gap-2 text-sm font-semibold" style={{ color: theme.textColor }}><PrimalSigil mode={result.mode} size={28} /><span className="opacity-90">{instinct.experienceName}</span></p>
               <p className="mt-1 text-xs opacity-65" style={{ color: theme.textColor }}>{instinct.mechanicName}</p>
               <p className="mt-2 text-sm font-semibold" style={{ color: theme.targetColor }}>{performanceRead.headline}</p>
               <p className="mt-2 text-xs opacity-70 tabular-nums" style={{ color: theme.textColor }}>
@@ -352,7 +353,7 @@ export const EndScreen = ({
           </div>
         )}
 
-        <div className="mb-3 w-full rounded-2xl px-4 py-4 sm:mb-4 sm:px-5" style={{ backgroundColor: 'rgba(82, 242, 140, 0.09)', border: '1px solid rgba(82, 242, 140, 0.28)' }}>
+        <div className="mb-3 w-full rounded-2xl px-4 py-4 sm:mb-4 sm:px-5" style={{ backgroundColor: 'rgba(255, 91, 31, 0.1)', border: '1px solid rgba(255, 177, 59, 0.3)' }}>
           <p className="mb-2 text-[10px] uppercase tracking-widest opacity-60 sm:text-xs" style={{ color: theme.textColor }}>What this trains</p>
           <p className="text-sm leading-relaxed" style={{ color: theme.textColor, opacity: 0.9 }}>
             {performanceRead.whatThisTrains}
@@ -373,7 +374,7 @@ export const EndScreen = ({
           <p className="mb-2 text-[10px] text-center uppercase tracking-widest opacity-60 sm:text-xs" style={{ color: theme.textColor }}>Results Dashboard</p>
           <div className="grid grid-cols-1 gap-3 text-center sm:grid-cols-3 sm:gap-2">
             <div><p className="text-2xl font-black tabular-nums" style={{ color: '#4CC9F0' }}>{dailyStreak}</p><p className="text-[10px] uppercase tracking-[0.13em] opacity-60 mt-1" style={{ color: theme.textColor }}>Daily streak</p></div>
-            <div><p className="text-lg font-bold" style={{ color: '#96FF66' }}>{recommendedModeName}</p><p className="text-[10px] uppercase tracking-[0.13em] opacity-60 mt-1" style={{ color: theme.textColor }}>Recommended Next Instinct</p></div>
+            <div><p className="text-lg font-bold" style={{ color: '#FFB13B' }}>{recommendedModeName}</p><p className="text-[10px] uppercase tracking-[0.13em] opacity-60 mt-1" style={{ color: theme.textColor }}>Recommended Next Instinct</p></div>
             <div><p className="text-2xl font-black tabular-nums" style={{ color: weeklyChallenge.completed ? '#52F28C' : '#E8A43A' }}>{weeklyChallenge.roundsDone}/{weeklyChallenge.roundsTarget}</p><p className="text-[10px] uppercase tracking-[0.13em] opacity-60 mt-1" style={{ color: theme.textColor }}>Weekly challenge</p></div>
           </div>
           {firstRunSelection && <p className="mt-3 text-xs text-center" style={{ color: theme.textColor, opacity: 0.72 }}>Built for {firstRunSelection.persona} focus: {GOAL_LABELS[firstRunSelection.goal]}.</p>}
@@ -393,7 +394,7 @@ export const EndScreen = ({
           </div>
         )}
 
-        <div className="mb-3 w-full rounded-2xl px-4 py-4 sm:mb-4 sm:px-5" style={{ backgroundColor: 'rgba(2, 8, 12, 0.72)', border: `1px solid ${theme.textColor}2a` }}>
+        <div className="mb-3 w-full rounded-2xl px-4 py-4 sm:mb-4 sm:px-5" style={{ backgroundColor: 'rgba(10, 4, 1, 0.72)', border: `1px solid ${theme.textColor}2a` }}>
           <div className="flex items-center justify-between gap-3">
             <p className="text-[10px] uppercase tracking-[0.16em] opacity-65" style={{ color: theme.textColor }}>Shareable score card</p>
           <button type="button" onClick={handleCopyScoreCard} className="ui-secondary-button px-3 py-1.5 text-xs" style={{ color: theme.textColor, borderColor: `${theme.textColor}48` }}>Copy score card</button>
@@ -401,7 +402,7 @@ export const EndScreen = ({
           {shareStatus !== 'idle' && <p className="mt-2 text-xs font-semibold" style={{ color: shareStatus === 'copied' ? '#4ade80' : '#f87171' }}>{shareStatus === 'copied' ? 'Score card copied to clipboard.' : 'Unable to copy right now.'}</p>}
         </div>
 
-        <div className="mb-3 w-full rounded-2xl px-4 py-4 sm:mb-4 sm:px-5" style={{ backgroundColor: 'rgba(2, 8, 12, 0.72)', border: `1px solid ${theme.textColor}24` }}>
+        <div className="mb-3 w-full rounded-2xl px-4 py-4 sm:mb-4 sm:px-5" style={{ backgroundColor: 'rgba(10, 4, 1, 0.72)', border: `1px solid ${theme.textColor}24` }}>
           <p className="text-[10px] uppercase tracking-[0.16em] opacity-65 mb-2" style={{ color: theme.textColor }}>Session history</p>
           <div className="space-y-2">
             {recentHistory.map(round => (

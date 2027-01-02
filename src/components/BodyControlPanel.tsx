@@ -28,7 +28,7 @@ export const BodyControlPanel = ({ settings, onChange, note }: BodyControlPanelP
   const optionStyle = (isActive: boolean, disabled = false) => ({
     color: theme.textColor,
     opacity: disabled ? 0.5 : 1,
-    backgroundColor: isActive ? `${theme.targetColor}22` : 'rgba(2, 8, 12, 0.76)',
+    backgroundColor: isActive ? `${theme.targetColor}22` : 'rgba(10, 4, 1, 0.76)',
     border: `1px solid ${isActive ? `${theme.targetColor}bb` : `${theme.textColor}2d`}`,
   });
   const labelStyle = { color: theme.textColor, opacity: 0.65 };

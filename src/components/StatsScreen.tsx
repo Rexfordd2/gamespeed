@@ -46,7 +46,7 @@ export const StatsScreen = ({ onClose, stats }: StatsScreenProps) => {
   const unlockedCount = unlockStatuses.filter(status => status.unlocked).length;
 
   const cardStyle = {
-    backgroundColor: 'rgba(6, 12, 18, 0.76)',
+    backgroundColor: 'rgba(22, 8, 5, 0.76)',
     border: `1px solid ${theme.targetColor}44`,
     boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
   };

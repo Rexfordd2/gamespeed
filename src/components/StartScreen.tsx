@@ -7,6 +7,7 @@ import { BodyControlPanel } from './BodyControlPanel';
 import { JungleBackground } from './JungleBackground';
 import { GameModeSelector } from './GameModeSelector';
 import { JungleButton } from './JungleButton';
+import { HuntHub } from './primal/HuntHub';
 import { LandingHero } from './landing/LandingHero';
 import { LandingDemoShell } from './landing/LandingDemoShell';
 import { LandingWhyItMatters } from './landing/LandingWhyItMatters';
@@ -270,6 +271,25 @@ export const StartScreen = ({
     });
   };
 
+  // First-time players see the pitch first. Returning players get the hunt first and the pitch further down.
+  const introSections = (
+    <>
+        <LandingHero
+          content={landingContent.hero}
+          persona={activePersona}
+          onPersonaChange={handlePersonaSelect}
+          onPrimaryCta={handlePrimaryCta}
+          onSecondaryCta={handleSecondaryCta}
+        />
+
+        <section ref={demoSectionRef} aria-label="Demo section">
+          <LandingDemoShell content={landingContent.demo} onRunBenchmark={handlePrimaryCta} />
+        </section>
+
+        <LandingWhyItMatters content={landingContent.whyItMatters} persona={activePersona} />
+    </>
+  );
+
   return (
     <div
       className="relative w-full overflow-y-auto overflow-x-hidden px-4 sm:px-6"
@@ -285,7 +305,7 @@ export const StartScreen = ({
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 20% 20%, rgba(163,230,53,0.14), transparent 45%), radial-gradient(circle at 80% 80%, rgba(16,185,129,0.12), transparent 50%), linear-gradient(180deg, rgba(3,8,12,0.68), rgba(2,8,10,0.9))',
+            'radial-gradient(circle at 18% 12%, rgba(255,177,59,0.12), transparent 42%), radial-gradient(circle at 82% 92%, rgba(255,91,31,0.16), transparent 52%), linear-gradient(180deg, rgba(13, 5, 2,0.5), rgba(10, 4, 1,0.82))',
         }}
       />
 
@@ -295,25 +315,29 @@ export const StartScreen = ({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.38, ease: 'easeOut' }}
       >
-        <LandingHero
-          content={landingContent.hero}
-          persona={activePersona}
-          onPersonaChange={handlePersonaSelect}
-          onPrimaryCta={handlePrimaryCta}
-          onSecondaryCta={handleSecondaryCta}
-        />
+        {isReturningAthlete && (
+          <HuntHub
+            stats={stats}
+            playerName={playerName}
+            cueIntensity={cueIntensity}
+            hapticsEnabled={hapticsEnabled}
+            isNightGuardrailActive={isNightGuardrailActive}
+            onStart={onStart}
+            onOpenRunway={onOpenRunway}
+            onOpenCoachMode={onOpenCoachMode}
+            onViewStats={onViewStats}
+            onOpenSportVision={onOpenSportVision}
+            onBrowseInstincts={() => instinctsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+        )}
 
-        <section ref={demoSectionRef} aria-label="Demo section">
-          <LandingDemoShell content={landingContent.demo} onRunBenchmark={handlePrimaryCta} />
-        </section>
-
-        <LandingWhyItMatters content={landingContent.whyItMatters} persona={activePersona} />
+        {!isReturningAthlete && introSections}
 
         {showNightReminder && (
           <section
             className="rounded-2xl p-4 sm:p-5"
             style={{
-              backgroundColor: 'rgba(8, 12, 20, 0.86)',
+              backgroundColor: 'rgba(28, 10, 7, 0.86)',
               border: '1px solid rgba(148, 163, 184, 0.6)',
             }}
             aria-live="polite"
@@ -342,7 +366,7 @@ export const StartScreen = ({
         <section
           className="rounded-3xl p-4 sm:p-6 md:p-7 backdrop-blur-md"
           style={{
-            backgroundColor: 'rgba(6, 12, 18, 0.8)',
+            backgroundColor: 'rgba(22, 8, 5, 0.8)',
             border: `1px solid ${sportConfig.accents.primary}66`,
             boxShadow: `0 18px 48px ${sportConfig.accents.glow}`,
           }}
@@ -375,7 +399,7 @@ export const StartScreen = ({
                   onClick={() => onSportChange(sport)}
                   className="rounded-2xl px-3 py-2.5 text-left transition-transform hover:-translate-y-0.5"
                   style={{
-                    backgroundColor: isSelected ? `${option.accents.primary}24` : 'rgba(5, 12, 16, 0.66)',
+                    backgroundColor: isSelected ? `${option.accents.primary}24` : 'rgba(19, 7, 4, 0.66)',
                     border: `1px solid ${isSelected ? `${option.accents.primary}cc` : `${theme.textColor}2b`}`,
                   }}
                 >
@@ -393,7 +417,7 @@ export const StartScreen = ({
           <div
             className="mt-4 rounded-2xl p-3 text-xs sm:text-sm"
             style={{
-              backgroundColor: 'rgba(3, 10, 14, 0.72)',
+              backgroundColor: 'rgba(13, 5, 2, 0.72)',
               border: `1px solid ${sportConfig.accents.secondary}5f`,
             }}
           >
@@ -412,7 +436,7 @@ export const StartScreen = ({
         <section
           className="rounded-3xl p-4 sm:p-6 md:p-7 backdrop-blur-md"
           style={{
-            backgroundColor: 'rgba(5, 10, 16, 0.8)',
+            backgroundColor: 'rgba(19, 7, 4, 0.8)',
             border: `1px solid ${theme.textColor}33`,
           }}
         >
@@ -430,7 +454,7 @@ export const StartScreen = ({
           </p>
 
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="rounded-2xl p-3" style={{ backgroundColor: 'rgba(2, 8, 12, 0.72)', border: `1px solid ${theme.textColor}2d` }}>
+            <label className="rounded-2xl p-3" style={{ backgroundColor: 'rgba(10, 4, 1, 0.72)', border: `1px solid ${theme.textColor}2d` }}>
               <span className="text-xs uppercase tracking-[0.12em]" style={{ color: theme.textColor, opacity: 0.7 }}>
                 Target bedtime
               </span>
@@ -452,7 +476,7 @@ export const StartScreen = ({
               />
             </label>
 
-            <label className="rounded-2xl p-3" style={{ backgroundColor: 'rgba(2, 8, 12, 0.72)', border: `1px solid ${theme.textColor}2d` }}>
+            <label className="rounded-2xl p-3" style={{ backgroundColor: 'rgba(10, 4, 1, 0.72)', border: `1px solid ${theme.textColor}2d` }}>
               <span className="text-xs uppercase tracking-[0.12em]" style={{ color: theme.textColor, opacity: 0.7 }}>
                 Reminder preference
               </span>
@@ -490,7 +514,7 @@ export const StartScreen = ({
               className="rounded-xl px-4 py-3 text-sm text-left"
               style={{
                 color: theme.textColor,
-                backgroundColor: nightGuardrailSettings.competitionTomorrow ? 'rgba(56, 189, 248, 0.18)' : 'rgba(2, 8, 12, 0.72)',
+                backgroundColor: nightGuardrailSettings.competitionTomorrow ? 'rgba(56, 189, 248, 0.18)' : 'rgba(10, 4, 1, 0.72)',
                 border: `1px solid ${nightGuardrailSettings.competitionTomorrow ? 'rgba(56, 189, 248, 0.8)' : `${theme.textColor}30`}`,
               }}
             >
@@ -508,7 +532,7 @@ export const StartScreen = ({
               className="rounded-xl px-4 py-3 text-sm text-left"
               style={{
                 color: theme.textColor,
-                backgroundColor: nightGuardrailSettings.includeBreathingRoutine ? 'rgba(52, 211, 153, 0.16)' : 'rgba(2, 8, 12, 0.72)',
+                backgroundColor: nightGuardrailSettings.includeBreathingRoutine ? 'rgba(52, 211, 153, 0.16)' : 'rgba(10, 4, 1, 0.72)',
                 border: `1px solid ${nightGuardrailSettings.includeBreathingRoutine ? 'rgba(52, 211, 153, 0.72)' : `${theme.textColor}30`}`,
               }}
             >
@@ -520,7 +544,7 @@ export const StartScreen = ({
             <div
               className="mt-4 rounded-2xl p-4"
               style={{
-                backgroundColor: 'rgba(6, 12, 18, 0.9)',
+                backgroundColor: 'rgba(22, 8, 5, 0.9)',
                 border: '1px solid rgba(148, 163, 184, 0.45)',
               }}
             >
@@ -544,12 +568,12 @@ export const StartScreen = ({
           ref={onboardingSectionRef}
           className="rounded-3xl p-4 sm:p-6 md:p-7 backdrop-blur-md"
           style={{
-            backgroundColor: 'rgba(6, 12, 18, 0.76)',
+            backgroundColor: 'rgba(22, 8, 5, 0.76)',
             border: `1px solid ${theme.targetColor}44`,
             boxShadow: '0 20px 52px rgba(0, 0, 0, 0.4)',
           }}
         >
-          <h2 className="font-display text-2xl font-extrabold uppercase tracking-[0.04em] sm:text-3xl" style={{ color: theme.textColor }}>
+          <h2 className="primal-title font-display text-3xl font-black italic uppercase leading-[0.95] tracking-[0.03em] sm:text-4xl">
             {isFirstRun
               ? 'Train the part of your game that moves before your muscles.'
               : isEmptyProfile
@@ -568,7 +592,7 @@ export const StartScreen = ({
             <div className="mt-5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.targetColor}44` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.targetColor}44` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   GameSpeed Score
@@ -579,7 +603,7 @@ export const StartScreen = ({
               </div>
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.textColor}2c` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.textColor}2c` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   Last benchmark
@@ -590,7 +614,7 @@ export const StartScreen = ({
               </div>
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.textColor}2c` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.textColor}2c` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   Personal best
@@ -603,7 +627,7 @@ export const StartScreen = ({
               </div>
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.textColor}2c` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.textColor}2c` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   Recommended
@@ -619,7 +643,7 @@ export const StartScreen = ({
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.textColor}2c` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.textColor}2c` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   Daily streak
@@ -631,7 +655,7 @@ export const StartScreen = ({
               </div>
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.textColor}2c` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.textColor}2c` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   Weekly challenge
@@ -645,7 +669,7 @@ export const StartScreen = ({
               </div>
               <div
                 className="rounded-2xl px-3.5 py-3"
-                style={{ backgroundColor: 'rgba(2, 8, 12, 0.7)', border: `1px solid ${theme.textColor}2c` }}
+                style={{ backgroundColor: 'rgba(10, 4, 1, 0.7)', border: `1px solid ${theme.textColor}2c` }}
               >
                 <p className="text-[10px] uppercase tracking-[0.18em] opacity-60" style={{ color: theme.textColor }}>
                   Training note
@@ -671,7 +695,7 @@ export const StartScreen = ({
                     onClick={() => handlePersonaSelect(option)}
                     className="rounded-2xl p-3.5 text-left transition-transform hover:-translate-y-0.5"
                     style={{
-                      backgroundColor: isSelected ? `${theme.targetColor}1f` : 'rgba(5, 12, 16, 0.7)',
+                      backgroundColor: isSelected ? `${theme.targetColor}1f` : 'rgba(19, 7, 4, 0.7)',
                       border: `1px solid ${isSelected ? `${theme.targetColor}cc` : `${theme.textColor}2b`}`,
                     }}
                   >
@@ -704,7 +728,7 @@ export const StartScreen = ({
                       onClick={() => setGoal(option.id)}
                       className="rounded-2xl p-3.5 text-left transition-transform hover:-translate-y-0.5"
                       style={{
-                        backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.16)' : 'rgba(5, 12, 16, 0.64)',
+                        backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.16)' : 'rgba(19, 7, 4, 0.64)',
                         border: `1px solid ${isSelected ? 'rgba(56, 189, 248, 0.85)' : `${theme.textColor}2b`}`,
                       }}
                     >
@@ -724,7 +748,7 @@ export const StartScreen = ({
           <div
             className="mt-4 rounded-2xl p-3 text-xs sm:text-sm"
             style={{
-              backgroundColor: 'rgba(2, 8, 12, 0.72)',
+              backgroundColor: 'rgba(10, 4, 1, 0.72)',
               border: `1px solid ${theme.textColor}2b`,
               color: theme.textColor,
               opacity: 0.85,
@@ -780,11 +804,11 @@ export const StartScreen = ({
           ref={instinctsSectionRef}
           className="rounded-3xl p-4 sm:p-6 backdrop-blur-md"
           style={{
-            backgroundColor: 'rgba(6, 12, 18, 0.7)',
+            backgroundColor: 'rgba(22, 8, 5, 0.7)',
             border: `1px solid ${theme.targetColor}30`,
           }}
         >
-          <h2 className="font-display text-xl font-bold uppercase tracking-[0.05em] sm:text-2xl" style={{ color: theme.textColor }}>
+          <h2 className="primal-title font-display text-3xl font-black italic uppercase tracking-[0.03em] sm:text-4xl">
             {isNightGuardrailActive ? 'Low-Stimulation Night Option' : 'Choose Your Instinct'}
           </h2>
           <p className="mt-2 text-sm sm:text-base" style={{ color: theme.textColor, opacity: 0.76 }}>
@@ -809,7 +833,7 @@ export const StartScreen = ({
               <div
                 className="mt-4 rounded-2xl p-3"
                 style={{
-                  backgroundColor: 'rgba(2, 8, 12, 0.72)',
+                  backgroundColor: 'rgba(10, 4, 1, 0.72)',
                   border: `1px solid ${theme.textColor}2d`,
                 }}
               >
@@ -828,7 +852,7 @@ export const StartScreen = ({
                         className="rounded-xl px-3 py-2 text-sm text-left capitalize"
                         style={{
                           color: theme.textColor,
-                          backgroundColor: isActive ? `${theme.targetColor}22` : 'rgba(2, 8, 12, 0.76)',
+                          backgroundColor: isActive ? `${theme.targetColor}22` : 'rgba(10, 4, 1, 0.76)',
                           border: `1px solid ${isActive ? `${theme.targetColor}bb` : `${theme.textColor}2d`}`,
                         }}
                       >
@@ -847,7 +871,7 @@ export const StartScreen = ({
                     style={{
                       color: theme.textColor,
                       opacity: hapticsAvailable ? 1 : 0.58,
-                      backgroundColor: hapticsEnabled ? `${theme.targetColor}22` : 'rgba(2, 8, 12, 0.76)',
+                      backgroundColor: hapticsEnabled ? `${theme.targetColor}22` : 'rgba(10, 4, 1, 0.76)',
                       border: `1px solid ${hapticsEnabled ? `${theme.targetColor}bb` : `${theme.textColor}2d`}`,
                     }}
                   >
@@ -873,7 +897,7 @@ export const StartScreen = ({
         <section
           className="rounded-3xl p-4 sm:p-6 backdrop-blur-md"
           style={{
-            backgroundColor: 'rgba(6, 12, 18, 0.64)',
+            backgroundColor: 'rgba(22, 8, 5, 0.64)',
             border: `1px solid ${theme.textColor}2d`,
           }}
         >
@@ -891,7 +915,7 @@ export const StartScreen = ({
               className="rounded-xl px-4 py-3 text-sm text-left"
               style={{
                 color: theme.textColor,
-                backgroundColor: wentToBedOnTime === 'yes' ? 'rgba(52, 211, 153, 0.16)' : 'rgba(2, 8, 12, 0.72)',
+                backgroundColor: wentToBedOnTime === 'yes' ? 'rgba(52, 211, 153, 0.16)' : 'rgba(10, 4, 1, 0.72)',
                 border: `1px solid ${wentToBedOnTime === 'yes' ? 'rgba(52, 211, 153, 0.78)' : `${theme.textColor}30`}`,
               }}
             >
@@ -904,7 +928,7 @@ export const StartScreen = ({
               className="rounded-xl px-4 py-3 text-sm text-left"
               style={{
                 color: theme.textColor,
-                backgroundColor: wentToBedOnTime === 'no' ? 'rgba(248, 113, 113, 0.17)' : 'rgba(2, 8, 12, 0.72)',
+                backgroundColor: wentToBedOnTime === 'no' ? 'rgba(248, 113, 113, 0.17)' : 'rgba(10, 4, 1, 0.72)',
                 border: `1px solid ${wentToBedOnTime === 'no' ? 'rgba(248, 113, 113, 0.76)' : `${theme.textColor}30`}`,
               }}
             >
@@ -925,7 +949,7 @@ export const StartScreen = ({
                   className="min-h-10 min-w-10 rounded-lg px-3 text-sm font-semibold"
                   style={{
                     color: theme.textColor,
-                    backgroundColor: readiness === value ? `${theme.targetColor}2a` : 'rgba(2, 8, 12, 0.72)',
+                    backgroundColor: readiness === value ? `${theme.targetColor}2a` : 'rgba(10, 4, 1, 0.72)',
                     border: `1px solid ${readiness === value ? `${theme.targetColor}cc` : `${theme.textColor}2f`}`,
                   }}
                 >
@@ -951,6 +975,8 @@ export const StartScreen = ({
           )}
         </section>
 
+        {isReturningAthlete && introSections}
+
         <LandingProgression
           content={landingContent.progression}
           onRunStarter={() =>
@@ -968,7 +994,7 @@ export const StartScreen = ({
           className="rounded-2xl border px-4 py-3 sm:px-5 sm:py-4"
           style={{
             borderColor: `${theme.targetColor}30`,
-            backgroundColor: 'rgba(4, 10, 14, 0.66)',
+            backgroundColor: 'rgba(16, 6, 3, 0.66)',
           }}
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

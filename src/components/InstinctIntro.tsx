@@ -29,7 +29,7 @@ export const InstinctIntro = ({
   return (
     <div
       className="absolute inset-0 z-[40] flex items-center justify-center"
-      style={{ backgroundColor: 'rgba(2, 8, 6, 0.88)' }}
+      style={{ backgroundColor: 'rgba(10, 4, 1, 0.88)' }}
       role="status"
       aria-live="polite"
       data-testid="instinct-intro"

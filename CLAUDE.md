@@ -2,6 +2,8 @@
 
 Read this first so a short session doesn't have to relearn the setup. Facts marked "as of" can go stale: check the live source before acting on them. This repo is public, so nothing secret goes in it.
 
+Design skills live in `.claude/skills/` (see `.claude/skills/README.md`). The look and motion rules are in `docs/design/primal-instincts.md`: the repo's own rules and that guide come first.
+
 ## What this is
 - Browser reaction and eye-training games (Quick Tap, Multi Target, Swipe Strike, Hold Track, Sequence Memory), plus camera body modes behind switches. Part of the Athlete Houze ecosystem: saved rounds can go to Athlete Houze after a consented pairing.
 - Vite 5 + React 18 + Tailwind, MediaPipe in the browser, Supabase for sign-in and cloud save (`src/lib/supabase.ts`).

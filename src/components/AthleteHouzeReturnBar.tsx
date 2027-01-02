@@ -9,7 +9,7 @@ export const AthleteHouzeReturnBar = () => {
   return (
     <div
       className="relative z-[110] border-b px-4 sm:px-6"
-      style={{ borderColor: `${theme.targetColor}2a`, backgroundColor: 'rgba(2, 8, 6, 0.92)' }}
+      style={{ borderColor: `${theme.targetColor}2a`, backgroundColor: 'rgba(10, 4, 1, 0.92)' }}
     >
       <a
         href={ATHLETE_HOUZE_HOME_URL}

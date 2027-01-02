@@ -30,7 +30,7 @@ export const LandingDemoShell = ({ content, onRunBenchmark }: LandingDemoShellPr
               className="rounded-xl border px-3 py-2.5"
               style={{
                 borderColor: `${theme.targetColor}3d`,
-                backgroundColor: 'rgba(2, 8, 12, 0.75)',
+                backgroundColor: 'rgba(10, 4, 1, 0.75)',
               }}
             >
               <p className="text-[11px] uppercase tracking-[0.15em]" style={{ color: theme.textColor, opacity: 0.62 }}>

@@ -6,16 +6,17 @@ import { jungleAssetManifest, jungleVisualFallbacks } from './assetManifest';
 // Using it here keeps asset URLs consistent with the configured build base.
 export const jungleTheme: JungleThemeConfig = {
   name: 'jungle',
-  backgroundColor: '#06120F',
-  targetColor: '#52F28C',
-  textColor: '#EAE9DF',
+  backgroundColor: '#0C0705',
+  // Predator gold: the primal instincts accent for targets, highlights and calls to action.
+  targetColor: '#FFB13B',
+  textColor: '#F2E8D5',
   icon: {
     type: 'image',
     path: jungleAssetManifest.icons.target,
     fallbackPath: jungleAssetManifest.icons.targetFallback ?? jungleVisualFallbacks.icon.target,
   },
   background: {
-    gradient: 'bg-gradient-to-b from-[#020806] via-[#06120F] to-[#0B2118]',
+    gradient: 'bg-gradient-to-b from-[#050302] via-[#0C0705] to-[#1A0E08]',
     overlay: {
       top: jungleAssetManifest.backgrounds.overlays.top,
       left: jungleAssetManifest.backgrounds.overlays.left,

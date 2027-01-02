@@ -1,10 +1,20 @@
-/** Semantic color and surface tokens for the rainforest performance lab. */
+/**
+ * Semantic color and surface tokens. The 2027-01 primal instincts refresh moved the
+ * surfaces from rainforest green to obsidian night and firelight. Key names stay the
+ * same so existing screens pick up the new look. Green stays the "hit" color.
+ */
 
 export const forestColors = {
-  nearBlack: '#020806',
-  deepJungle: '#06120F',
-  darkCanopy: '#0B2118',
-  forest: '#123B28',
+  nearBlack: '#050302',
+  deepJungle: '#0C0705',
+  darkCanopy: '#1A0E08',
+  forest: '#2A1409',
+} as const;
+
+export const primalColors = {
+  ember: '#FF5B1F',
+  fang: '#FFB13B',
+  blood: '#E23A2E',
 } as const;
 
 export const performanceColors = {
@@ -13,7 +23,7 @@ export const performanceColors = {
   amber: '#E8A43A',
   danger: '#EF4444',
   cognition: '#4CC9F0',
-  bone: '#EAE9DF',
+  bone: '#F2E8D5',
 } as const;
 
 export type SemanticAccent = 'green' | 'amber' | 'red' | 'blue';
@@ -29,10 +39,11 @@ export const designTokens = {
   colors: {
     ...forestColors,
     ...performanceColors,
+    ...primalColors,
     text: performanceColors.bone,
-    textMuted: 'rgba(234, 233, 223, 0.72)',
-    panel: 'rgba(6, 18, 15, 0.82)',
-    panelBorder: 'rgba(82, 242, 140, 0.28)',
+    textMuted: 'rgba(242, 232, 213, 0.74)',
+    panel: 'rgba(18, 10, 7, 0.82)',
+    panelBorder: 'rgba(255, 177, 59, 0.28)',
   },
   fonts: {
     display: '"Barlow Condensed", "Arial Narrow", Impact, sans-serif',

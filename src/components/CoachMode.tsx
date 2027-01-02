@@ -97,14 +97,14 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(3,8,12,0.78), rgba(2,8,10,0.94))',
+            'linear-gradient(180deg, rgba(13, 5, 2,0.78), rgba(10, 4, 1,0.94))',
         }}
       />
       <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-4 py-4 sm:py-7">
         <section
           className="rounded-3xl p-5 sm:p-6"
           style={{
-            backgroundColor: 'rgba(6, 12, 18, 0.84)',
+            backgroundColor: 'rgba(22, 8, 5, 0.84)',
             border: `1px solid ${theme.targetColor}55`,
           }}
         >
@@ -131,7 +131,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
 
         <section
           className="rounded-3xl p-5 sm:p-6"
-          style={{ backgroundColor: 'rgba(6, 12, 18, 0.78)', border: `1px solid ${theme.textColor}30` }}
+          style={{ backgroundColor: 'rgba(22, 8, 5, 0.78)', border: `1px solid ${theme.textColor}30` }}
         >
           <h2 className="text-lg font-bold" style={{ color: theme.textColor }}>
             {editingAthleteId ? 'Edit athlete' : 'Add athlete'}
@@ -144,7 +144,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
               className="rounded-xl px-3 py-2.5 text-sm"
               style={{
                 color: theme.textColor,
-                backgroundColor: 'rgba(2, 8, 12, 0.78)',
+                backgroundColor: 'rgba(10, 4, 1, 0.78)',
                 border: `1px solid ${theme.textColor}34`,
               }}
             />
@@ -154,7 +154,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
               className="rounded-xl px-3 py-2.5 text-sm"
               style={{
                 color: theme.textColor,
-                backgroundColor: 'rgba(2, 8, 12, 0.78)',
+                backgroundColor: 'rgba(10, 4, 1, 0.78)',
                 border: `1px solid ${theme.textColor}34`,
               }}
             >
@@ -173,7 +173,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
         {sortedAthletes.length > 0 && (
           <section
             className="rounded-3xl p-5 sm:p-6"
-            style={{ backgroundColor: 'rgba(6, 12, 18, 0.78)', border: `1px solid ${theme.targetColor}4D` }}
+            style={{ backgroundColor: 'rgba(22, 8, 5, 0.78)', border: `1px solid ${theme.targetColor}4D` }}
           >
             <div className="flex flex-col gap-1">
               <p className="text-[11px] uppercase tracking-[0.15em] font-semibold" style={{ color: theme.targetColor }}>
@@ -185,7 +185,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2">
-              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                 <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: theme.textColor, opacity: 0.75 }}>
                   Completion streaks
                 </p>
@@ -204,7 +204,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                 <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: theme.textColor, opacity: 0.75 }}>
                   Runway usage (week)
                 </p>
@@ -220,7 +220,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                 <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: theme.textColor, opacity: 0.75 }}>
                   Readiness check trends
                 </p>
@@ -239,7 +239,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                 <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: theme.textColor, opacity: 0.75 }}>
                   By-sport performance trend
                 </p>
@@ -262,7 +262,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                 <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: theme.textColor, opacity: 0.75 }}>
                   Recent athlete activity
                 </p>
@@ -284,7 +284,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                 </div>
               </div>
 
-              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+              <div className="rounded-2xl p-3.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                 <p className="text-xs font-semibold uppercase tracking-[0.08em]" style={{ color: theme.textColor, opacity: 0.75 }}>
                   At-risk flags
                 </p>
@@ -312,7 +312,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
         {sortedAthletes.length === 0 ? (
           <section
             className="rounded-3xl p-5 sm:p-6"
-            style={{ backgroundColor: 'rgba(6, 12, 18, 0.78)', border: `1px solid ${theme.textColor}30` }}
+            style={{ backgroundColor: 'rgba(22, 8, 5, 0.78)', border: `1px solid ${theme.textColor}30` }}
           >
             <p style={{ color: theme.textColor, opacity: 0.76 }}>
               No athletes yet. Add your first athlete to start tracking readiness trends and weekly challenges.
@@ -326,7 +326,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
               <section
                 key={athlete.id}
                 className="rounded-3xl p-5 sm:p-6"
-                style={{ backgroundColor: 'rgba(6, 12, 18, 0.78)', border: `1px solid ${theme.textColor}30` }}
+                style={{ backgroundColor: 'rgba(22, 8, 5, 0.78)', border: `1px solid ${theme.textColor}30` }}
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -348,7 +348,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                     <p className="text-[10px] uppercase opacity-65" style={{ color: theme.textColor }}>
                       Runway completions
                     </p>
@@ -356,7 +356,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                       {athlete.runwayCompletions.length}
                     </p>
                   </div>
-                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                     <p className="text-[10px] uppercase opacity-65" style={{ color: theme.textColor }}>
                       Game sessions
                     </p>
@@ -364,7 +364,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                       {athlete.gameSessions.length}
                     </p>
                   </div>
-                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                     <p className="text-[10px] uppercase opacity-65" style={{ color: theme.textColor }}>
                       Sleep check-ins
                     </p>
@@ -372,7 +372,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                       {athlete.sleepCheckIns.length}
                     </p>
                   </div>
-                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                     <p className="text-[10px] uppercase opacity-65" style={{ color: theme.textColor }}>
                       Completion streak
                     </p>
@@ -380,7 +380,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                       {summary.completionStreak}d
                     </p>
                   </div>
-                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(2,8,12,0.72)' }}>
+                  <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(10, 4, 1,0.72)' }}>
                     <p className="text-[10px] uppercase opacity-65" style={{ color: theme.textColor }}>
                       Avg readiness
                     </p>
@@ -452,7 +452,7 @@ export const CoachMode = ({ onBack }: CoachModeProps) => {
                         key={`${athlete.id}_${template.id}`}
                         className="rounded-2xl p-3.5"
                         style={{
-                          backgroundColor: 'rgba(2, 8, 12, 0.76)',
+                          backgroundColor: 'rgba(10, 4, 1, 0.76)',
                           border: `1px solid ${completed ? '#86efac80' : `${theme.textColor}30`}`,
                         }}
                       >
