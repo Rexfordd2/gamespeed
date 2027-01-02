@@ -470,7 +470,7 @@ export const BodySwipeSession = ({
 
   const panelStyle = {
     color: theme.textColor,
-    backgroundColor: 'rgba(2, 8, 12, 0.86)',
+    backgroundColor: 'rgba(10, 4, 1, 0.86)',
     border: `1px solid ${theme.textColor}2d`,
   };
   const buttonStyle = {

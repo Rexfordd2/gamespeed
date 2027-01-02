@@ -35,7 +35,7 @@ export const BodyTrialResultCard = ({ result }: { result: GameResult }) => {
   return (
     <section
       className="mb-3 w-full rounded-3xl p-4 sm:p-6"
-      style={{ background: 'rgba(4,12,18,0.88)', border: `1px solid ${theme.targetColor}4c`, color: theme.textColor }}
+      style={{ background: 'rgba(16, 6, 3,0.88)', border: `1px solid ${theme.targetColor}4c`, color: theme.textColor }}
       data-testid="body-trial-result"
     >
       <p className="text-[11px] uppercase tracking-[0.18em]" style={{ color: theme.targetColor }}>

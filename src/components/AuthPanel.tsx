@@ -146,7 +146,7 @@ export const AuthPanel = () => {
             placeholder="you@team.com"
             className="flex-1 rounded-xl px-3.5 py-2.5 text-sm"
             style={{
-              backgroundColor: 'rgba(2, 8, 12, 0.9)',
+              backgroundColor: 'rgba(10, 4, 1, 0.9)',
               color: theme.textColor,
               border: `1px solid ${theme.targetColor}40`,
             }}
@@ -181,7 +181,7 @@ export const AuthPanel = () => {
               placeholder={suggestedName ? `Display name (e.g. ${suggestedName})` : 'Display name'}
               className="flex-1 rounded-xl px-3.5 py-2.5 text-sm"
               style={{
-                backgroundColor: 'rgba(2, 8, 12, 0.9)',
+                backgroundColor: 'rgba(10, 4, 1, 0.9)',
                 color: theme.textColor,
                 border: `1px solid ${theme.targetColor}40`,
               }}

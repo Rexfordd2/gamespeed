@@ -65,13 +65,13 @@ export const SportVisionScreen = ({
 
   const panelStyle = {
     color: theme.textColor,
-    backgroundColor: 'rgba(2, 8, 12, 0.82)',
+    backgroundColor: 'rgba(10, 4, 1, 0.82)',
     border: `1px solid ${theme.textColor}2d`,
   };
   const optionStyle = (active: boolean, disabled = false) => ({
     color: theme.textColor,
     opacity: disabled ? 0.45 : 1,
-    backgroundColor: active ? `${theme.targetColor}22` : 'rgba(2, 8, 12, 0.76)',
+    backgroundColor: active ? `${theme.targetColor}22` : 'rgba(10, 4, 1, 0.76)',
     border: `1px solid ${active ? `${theme.targetColor}bb` : `${theme.textColor}2d`}`,
   });
   const labelStyle = { color: theme.textColor, opacity: 0.65 };
@@ -313,7 +313,7 @@ export const SportVisionSummaryCard = ({ outcomes, best, isNewBest, onPlayAgain,
   const summary = summarizeVision(outcomes);
   const panelStyle = {
     color: theme.textColor,
-    backgroundColor: 'rgba(2, 8, 12, 0.86)',
+    backgroundColor: 'rgba(10, 4, 1, 0.86)',
     border: `1px solid ${theme.targetColor}66`,
   };
   const buttonStyle = {

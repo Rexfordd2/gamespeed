@@ -11,7 +11,7 @@ export const LandingSocialProof = ({ content }: LandingSocialProofProps) => {
   return (
     <section className="rounded-3xl border p-5 sm:p-6" style={{
       borderColor: `${theme.targetColor}3c`,
-      backgroundColor: 'rgba(5, 12, 18, 0.78)',
+      backgroundColor: 'rgba(19, 7, 4, 0.78)',
     }}>
       <h2 className="text-xl font-bold sm:text-2xl" style={{ color: theme.textColor }}>
         {content.heading}

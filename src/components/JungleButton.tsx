@@ -22,7 +22,7 @@ export const JungleButton: React.FC<JungleButtonProps> = ({
   const { theme } = useTheme();
   const background = disabled
     ? `${theme.targetColor}66`
-    : `linear-gradient(135deg, ${theme.targetColor}, #96FF66)`;
+    : `linear-gradient(120deg, #FFE2A8 0%, ${theme.targetColor} 38%, #FF5B1F 100%)`;
 
   return (
     <motion.button
@@ -31,9 +31,9 @@ export const JungleButton: React.FC<JungleButtonProps> = ({
       className={`px-6 py-3 rounded-xl font-semibold tracking-[0.01em] relative overflow-hidden ${className}`}
       style={{
         background,
-        color: '#06120F',
+        color: '#140904',
         cursor: disabled ? 'not-allowed' : 'pointer',
-        boxShadow: disabled ? 'none' : `0 10px 24px ${theme.targetColor}45`,
+        boxShadow: disabled ? 'none' : '0 12px 30px rgba(255, 91, 31, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
       }}
       whileHover={disabled ? {} : { scale: 1.02, y: -1 }}
       whileTap={disabled ? {} : { scale: 0.98 }}

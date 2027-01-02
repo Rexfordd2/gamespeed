@@ -3,19 +3,24 @@
 @tailwind utilities;
 
 :root {
-  --gs-near-black: #020806;
-  --gs-deep-jungle: #06120F;
-  --gs-dark-canopy: #0B2118;
-  --gs-forest: #123B28;
+  /* Primal instincts palette (2027-01 refresh): obsidian night, firelight, predator gold. */
+  --gs-near-black: #050302;
+  --gs-deep-jungle: #0C0705;
+  --gs-dark-canopy: #1A0E08;
+  --gs-forest: #2A1409;
+  --gs-ember: #FF5B1F;
+  --gs-fang: #FFB13B;
+  --gs-blood: #E23A2E;
   --gs-green: #52F28C;
   --gs-bio: #96FF66;
   --gs-amber: #E8A43A;
   --gs-danger: #EF4444;
   --gs-cognition: #4CC9F0;
-  --gs-bone: #EAE9DF;
-  --gs-panel: rgba(6, 18, 15, 0.82);
-  --gs-panel-border: rgba(82, 242, 140, 0.28);
+  --gs-bone: #F2E8D5;
+  --gs-panel: rgba(18, 10, 7, 0.82);
+  --gs-panel-border: rgba(255, 177, 59, 0.28);
   --gs-font-display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  --gs-gradient-primal: linear-gradient(100deg, #F2E8D5 0%, #FFB13B 45%, #FF5B1F 100%);
   --gs-font-body: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
   --gs-motion-response: 140ms;
   --gs-motion-ui: 240ms;
@@ -226,7 +231,7 @@ button,
   position: relative;
   overflow: hidden;
   border-radius: 1.25rem;
-  background: linear-gradient(165deg, rgba(11, 33, 24, 0.92), rgba(2, 8, 6, 0.94));
+  background: linear-gradient(165deg, rgba(34, 18, 10, 0.92), rgba(6, 3, 2, 0.95));
   border: 1px solid var(--gs-panel-border);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
 }
@@ -249,7 +254,7 @@ button,
 }
 
 .hud-instrument {
-  background: rgba(2, 8, 6, 0.72);
+  background: rgba(10, 6, 4, 0.72);
   border: 1px solid var(--gs-panel-border);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -265,8 +270,8 @@ button,
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 999px;
-  background: var(--gs-bio);
-  box-shadow: 0 0 12px rgba(150, 255, 102, 0.55);
+  background: var(--gs-fang);
+  box-shadow: 0 0 12px rgba(255, 177, 59, 0.6);
   animation: predator-pulse 1.4s ease-in-out infinite;
 }
 
@@ -291,8 +296,331 @@ button,
 
 button:focus-visible,
 [role='button']:focus-visible {
-  outline: 2px solid var(--gs-green);
+  outline: 2px solid var(--gs-fang);
   outline-offset: 2px;
+}
+
+
+/* ------------------------------------------------------------------
+   Primal instincts refresh (2027-01). Motion uses transform and opacity
+   only, so it stays on the compositor. Reduced Motion turns it all off.
+   ------------------------------------------------------------------ */
+
+.primal-title {
+  background: var(--gs-gradient-primal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 10px 28px rgba(255, 91, 31, 0.28));
+}
+
+.primal-eyebrow {
+  font-family: var(--gs-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--gs-fang);
+}
+
+.primal-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 91, 31, 0.14), transparent 55%),
+    linear-gradient(165deg, rgba(30, 16, 9, 0.9), rgba(8, 4, 3, 0.94));
+  border: 1px solid rgba(255, 177, 59, 0.3);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 232, 200, 0.06);
+}
+
+/* Three claw marks raked across a corner. */
+.primal-claws {
+  position: absolute;
+  top: -12%;
+  right: 6%;
+  width: 34%;
+  height: 124%;
+  pointer-events: none;
+  opacity: 0.16;
+  background:
+    linear-gradient(100deg, transparent 46%, rgba(255, 177, 59, 0.9) 48%, transparent 51%) 0 0 / 34% 100% no-repeat,
+    linear-gradient(100deg, transparent 46%, rgba(255, 177, 59, 0.9) 48%, transparent 51%) 50% 0 / 34% 100% no-repeat,
+    linear-gradient(100deg, transparent 46%, rgba(255, 177, 59, 0.9) 48%, transparent 51%) 100% 0 / 34% 100% no-repeat;
+  transform: skewX(-8deg);
+}
+
+.primal-rise {
+  animation: primal-rise 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes primal-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes primal-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes ember-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(var(--ember-drift, 18px), -78vh, 0) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes predator-blink {
+  0%,
+  88%,
+  100% {
+    transform: scaleY(1);
+  }
+  91% {
+    transform: scaleY(0.08);
+  }
+  94% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes predator-glance {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(14px, -4px, 0);
+  }
+  60% {
+    transform: translate3d(-10px, 2px, 0);
+  }
+}
+
+@keyframes claw-rake {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-6%, -8%, 0) skewX(-14deg) scaleY(0.2);
+  }
+  82% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) skewX(-14deg) scaleY(1);
+  }
+  90% {
+    opacity: 0;
+    transform: translate3d(3%, 4%, 0) skewX(-14deg) scaleY(1);
+  }
+}
+
+@keyframes sigil-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sigil-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  8% {
+    transform: scale(1.08);
+  }
+  16% {
+    transform: scale(1);
+  }
+  24% {
+    transform: scale(1.05);
+  }
+}
+
+.primal-ember {
+  position: absolute;
+  bottom: -2%;
+  border-radius: 999px;
+  background: radial-gradient(circle, #FFE2A8 0%, #FFB13B 35%, rgba(255, 91, 31, 0) 70%);
+  will-change: transform, opacity;
+}
+
+.primal-eyes {
+  position: absolute;
+  display: flex;
+  gap: var(--eye-gap, 14px);
+  will-change: transform;
+}
+
+.primal-eye {
+  display: block;
+  width: var(--eye-w, 16px);
+  height: var(--eye-h, 7px);
+  border-radius: 100% 0;
+  transform-origin: center;
+  background: radial-gradient(ellipse at 50% 50%, #0a0503 0 18%, var(--eye-color, #FFB13B) 22% 62%, rgba(255, 91, 31, 0.85) 100%);
+  box-shadow: 0 0 14px var(--eye-glow, rgba(255, 177, 59, 0.75));
+}
+
+.primal-eye + .primal-eye {
+  border-radius: 0 100%;
+}
+
+.primal-claw-rake {
+  position: absolute;
+  top: 8%;
+  left: 18%;
+  width: 46%;
+  height: 70%;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(90deg, transparent 0 14%, rgba(255, 200, 120, 0.55) 15% 17%, transparent 18% 41%, rgba(255, 200, 120, 0.55) 42% 44%, transparent 45% 68%, rgba(255, 200, 120, 0.55) 69% 71%, transparent 72%);
+  filter: blur(0.6px);
+}
+
+.primal-sigil {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  isolation: isolate;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.primal-sigil::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  border-radius: inherit;
+  border: 2px dashed var(--sigil-color, #FFB13B);
+  opacity: 0.55;
+  animation: sigil-spin 18s linear infinite;
+  z-index: -1;
+}
+
+.primal-sigil::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  background: radial-gradient(circle, var(--sigil-glow, rgba(255, 177, 59, 0.35)), transparent 70%);
+  animation: sigil-pulse 3.2s ease-in-out infinite;
+  z-index: -2;
+}
+
+.primal-tile {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 200ms ease, background-color 200ms ease;
+}
+
+.primal-tile:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primal-tile:hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: rgba(255, 177, 59, 0.7) !important;
+  }
+
+  .primal-tile:hover .primal-sigil,
+  .instinct-card:hover .primal-sigil {
+    transform: scale(1.08) rotate(-4deg);
+  }
+}
+
+.instinct-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 177, 59, 0.12) 50%, transparent 60%);
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .instinct-card:hover::after {
+    transform: translate3d(120%, 0, 0);
+  }
+}
+
+.hunt-streak-mark {
+  display: inline-block;
+  width: 5px;
+  height: 20px;
+  border-radius: 3px;
+  transform: skewX(-14deg);
+  background: rgba(242, 232, 213, 0.14);
+}
+
+.hunt-streak-mark[data-on='true'] {
+  background: linear-gradient(180deg, #FFE2A8, #FF5B1F);
+  box-shadow: 0 0 10px rgba(255, 91, 31, 0.55);
+}
+
+.hunt-heartbeat {
+  animation: heartbeat 1.6s ease-in-out infinite;
+}
+
+.hunt-progress {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(242, 232, 213, 0.1);
+}
+
+.hunt-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #FFB13B, #FF5B1F);
+  transform-origin: left;
+  animation: hunt-fill 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both 200ms;
+}
+
+@keyframes hunt-fill {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -311,5 +639,21 @@ button:focus-visible,
 
   .instinct-card:hover .instinct-card-silhouette {
     transform: none;
+  }
+
+  .primal-sigil::before,
+  .primal-sigil::after,
+  .primal-ember,
+  .primal-eyes,
+  .primal-eye,
+  .primal-claw-rake,
+  .hunt-heartbeat,
+  .primal-rise {
+    animation: none !important;
+  }
+
+  .primal-claw-rake,
+  .primal-ember {
+    display: none;
   }
 }

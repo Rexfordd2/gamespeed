@@ -7,6 +7,7 @@ import { getLandingExperimentAssignment } from '../../config/landingExperiment';
 import { trackConversionEvent } from '../../lib/analytics';
 import { framerTransition } from '../../config/motion';
 import { designTokens } from '../../config/designTokens';
+import { PredatorEyes } from '../primal/PredatorEyes';
 
 interface LandingHeroProps {
   content: LandingContent['hero'];
@@ -30,12 +31,12 @@ export const LandingHero = ({
 
   return (
     <section
-      className="relative overflow-hidden border px-4 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16"
+      className="relative overflow-hidden rounded-[2rem] border px-4 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16"
       style={{
         minHeight: 'min(88vh, 760px)',
         borderColor: `${theme.targetColor}33`,
         background:
-          'linear-gradient(180deg, rgba(2,8,6,0.28) 0%, rgba(2,8,6,0.55) 48%, rgba(2,8,6,0.82) 100%)',
+          'linear-gradient(180deg, rgba(10, 4, 1,0.28) 0%, rgba(10, 4, 1,0.55) 48%, rgba(10, 4, 1,0.82) 100%)',
         boxShadow: '0 24px 62px rgba(0, 0, 0, 0.45)',
       }}
     >
@@ -43,26 +44,27 @@ export const LandingHero = ({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse at 70% 20%, rgba(150,255,102,0.1), transparent 42%), radial-gradient(ellipse at 20% 80%, rgba(76,201,240,0.08), transparent 45%)',
+            'radial-gradient(ellipse at 72% 18%, rgba(255,177,59,0.16), transparent 44%), radial-gradient(ellipse at 18% 86%, rgba(255,91,31,0.14), transparent 48%)',
         }}
       />
 
+      <div className="primal-claws" aria-hidden="true" />
       <motion.div
         className="relative mx-auto flex max-w-4xl flex-col items-start"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={framerTransition.reveal}
       >
+        <PredatorEyes size={30} glanceSeconds={9} blinkSeconds={5.5} className="mb-4" style={{ position: 'relative' }} />
         <p
-          className="font-display text-5xl font-extrabold uppercase leading-none tracking-[0.08em] sm:text-7xl lg:text-8xl"
-          style={{ color: theme.textColor, textShadow: `0 12px 40px ${theme.targetColor}33` }}
+          className="primal-title font-display text-6xl font-black italic uppercase leading-[0.88] tracking-[0.02em] sm:text-8xl lg:text-9xl"
         >
           {content.brand ?? 'GAME SPEED'}
         </p>
 
         <h1
-          className="font-display mt-3 text-3xl font-bold uppercase leading-[0.95] tracking-[0.04em] sm:mt-4 sm:text-5xl"
-          style={{ color: theme.targetColor }}
+          className="font-display mt-3 text-3xl font-extrabold italic uppercase leading-[0.95] tracking-[0.04em] sm:mt-4 sm:text-5xl"
+          style={{ color: theme.textColor }}
         >
           {content.title}
         </h1>
@@ -82,7 +84,7 @@ export const LandingHero = ({
           className="mt-5 inline-flex w-full max-w-md rounded-xl border p-1"
           style={{
             borderColor: `${theme.targetColor}40`,
-            backgroundColor: 'rgba(2, 8, 6, 0.72)',
+            backgroundColor: 'rgba(10, 4, 1, 0.72)',
           }}
         >
           {personaOrder.map(togglePersona => {
@@ -101,7 +103,7 @@ export const LandingHero = ({
                 }}
                 className="flex-1 rounded-lg px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.1em] transition-all sm:text-sm"
                 style={{
-                  color: isActive ? '#06120F' : theme.textColor,
+                  color: isActive ? '#140904' : theme.textColor,
                   backgroundColor: isActive ? theme.targetColor : 'transparent',
                   opacity: isActive ? 1 : 0.7,
                 }}

@@ -1632,7 +1632,7 @@ export const Game = ({
           <div
             className="rounded-lg px-2.5 py-1.5 text-[10px] uppercase tracking-[0.14em]"
             style={{
-              backgroundColor: 'rgba(4, 12, 12, 0.78)',
+              backgroundColor: 'rgba(16, 6, 3, 0.78)',
               border: `1px solid ${isBenchmarkMode ? '#38bdf8' : theme.targetColor}88`,
               color: theme.textColor,
             }}
@@ -1672,7 +1672,7 @@ export const Game = ({
               className="absolute left-1/2 -translate-x-1/2 pointer-events-none rounded-xl px-3 py-2 text-center"
               style={{
                 top: 'max(12px, env(safe-area-inset-top, 0px))',
-                backgroundColor: 'rgba(4, 12, 12, 0.78)',
+                backgroundColor: 'rgba(16, 6, 3, 0.78)',
                 border:
                   sequenceFeedback === 'failure'
                     ? '1px solid rgba(248, 113, 113, 0.75)'
@@ -1751,7 +1751,7 @@ export const Game = ({
                         ? 'rgba(239, 68, 68, 0.25)'
                         : sequenceFeedback === 'success'
                           ? 'rgba(34, 197, 94, 0.24)'
-                          : 'rgba(3, 10, 12, 0.74)',
+                          : 'rgba(13, 5, 2, 0.74)',
                     boxShadow: isPreviewFocus
                       ? `0 0 26px ${theme.targetColor}80`
                       : isInputFocus
@@ -1829,7 +1829,7 @@ export const Game = ({
             className="w-full max-w-md rounded-2xl border p-6"
             style={{
               borderColor: `${theme.textColor}40`,
-              backgroundColor: 'rgba(3, 10, 14, 0.84)',
+              backgroundColor: 'rgba(13, 5, 2, 0.84)',
               color: theme.textColor,
             }}
           >

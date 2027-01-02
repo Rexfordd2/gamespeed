@@ -31,7 +31,7 @@ export const BenchmarkPage = ({ onBackToHome, onStartBenchmark }: BenchmarkPageP
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 18% 18%, rgba(150, 255, 102, 0.1), transparent 42%), radial-gradient(circle at 80% 84%, rgba(76, 201, 240, 0.1), transparent 48%), linear-gradient(180deg, rgba(2,8,6,0.72), rgba(2,8,6,0.92))',
+            'radial-gradient(circle at 18% 18%, rgba(255, 177, 59, 0.12), transparent 42%), radial-gradient(circle at 80% 84%, rgba(255, 91, 31, 0.12), transparent 48%), linear-gradient(180deg, rgba(10, 4, 1,0.72), rgba(10, 4, 1,0.92))',
         }}
       />
 
@@ -40,7 +40,7 @@ export const BenchmarkPage = ({ onBackToHome, onStartBenchmark }: BenchmarkPageP
           className="rounded-3xl border p-4 sm:p-6"
           style={{
             borderColor: `${theme.targetColor}4a`,
-            backgroundColor: 'rgba(5, 12, 18, 0.82)',
+            backgroundColor: 'rgba(19, 7, 4, 0.82)',
           }}
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -88,7 +88,7 @@ export const BenchmarkPage = ({ onBackToHome, onStartBenchmark }: BenchmarkPageP
           className="rounded-3xl border p-4 sm:p-6"
           style={{
             borderColor: `${theme.targetColor}36`,
-            backgroundColor: 'rgba(6, 12, 18, 0.72)',
+            backgroundColor: 'rgba(22, 8, 5, 0.72)',
           }}
         >
           <h2 className="text-lg font-bold sm:text-2xl" style={{ color: theme.textColor }}>
@@ -99,7 +99,7 @@ export const BenchmarkPage = ({ onBackToHome, onStartBenchmark }: BenchmarkPageP
               className="rounded-2xl border p-4"
               style={{
                 borderColor: `${theme.targetColor}2f`,
-                backgroundColor: 'rgba(4, 10, 14, 0.75)',
+                backgroundColor: 'rgba(16, 6, 3, 0.75)',
               }}
             >
               <h3 className="text-sm font-semibold uppercase tracking-[0.12em]" style={{ color: theme.targetColor }}>
@@ -114,7 +114,7 @@ export const BenchmarkPage = ({ onBackToHome, onStartBenchmark }: BenchmarkPageP
               className="rounded-2xl border p-4"
               style={{
                 borderColor: `${theme.targetColor}2f`,
-                backgroundColor: 'rgba(4, 10, 14, 0.75)',
+                backgroundColor: 'rgba(16, 6, 3, 0.75)',
               }}
             >
               <h3 className="text-sm font-semibold uppercase tracking-[0.12em]" style={{ color: theme.targetColor }}>

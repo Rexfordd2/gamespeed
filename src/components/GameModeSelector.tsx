@@ -115,7 +115,7 @@ export const GameModeSelector: React.FC<GameModeSelectorProps> = ({
   return (
     <div className="flex w-full flex-col items-center">
       <motion.h2
-        className="font-display mb-1.5 text-center text-3xl font-extrabold uppercase tracking-[0.06em] sm:text-4xl"
+        className="primal-title font-display mb-1.5 text-center text-3xl font-black italic uppercase tracking-[0.04em] sm:text-5xl"
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={framerTransition.ui}
@@ -134,7 +134,7 @@ export const GameModeSelector: React.FC<GameModeSelectorProps> = ({
         <div
           className="mb-4 w-full rounded-2xl px-4 py-3"
           style={{
-            backgroundColor: 'rgba(82, 242, 140, 0.08)',
+            backgroundColor: 'rgba(255, 91, 31, 0.1)',
             border: `1px solid ${theme.targetColor}55`,
           }}
         >

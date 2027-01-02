@@ -51,3 +51,6 @@ Thumbs.db
 # MediaPipe runtime files for body modes (staged by scripts/sync-mediapipe-assets.mjs before each build)
 /public/mediapipe/wasm/
 /public/mediapipe/models/
+
+# Design skill scratch output (Taste Skill scripts)
+.taste-skill/

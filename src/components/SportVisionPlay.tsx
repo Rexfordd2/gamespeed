@@ -271,7 +271,7 @@ export const SportVisionPlay = ({
   const showFeedback = view.phase === 'feedback' && view.lastOutcome;
   const panelStyle = {
     color: theme.textColor,
-    backgroundColor: 'rgba(2, 8, 12, 0.72)',
+    backgroundColor: 'rgba(10, 4, 1, 0.72)',
     border: `1px solid ${theme.textColor}2d`,
   };
   const buttonStyle = {
@@ -319,7 +319,7 @@ export const SportVisionPlay = ({
     return (
       <div
         className="fixed inset-0 z-40 select-none overflow-y-auto px-4 pb-8"
-        style={{ backgroundColor: '#020617', color: theme.textColor, paddingTop: 'max(16px, env(safe-area-inset-top))' }}
+        style={{ backgroundColor: '#0A0503', color: theme.textColor, paddingTop: 'max(16px, env(safe-area-inset-top))' }}
         data-testid="sport-vision-practice"
       >
         <div className="mx-auto max-w-md text-center">
@@ -383,7 +383,7 @@ export const SportVisionPlay = ({
   }
 
   return (
-    <div className="fixed inset-0 z-40 select-none" style={{ backgroundColor: '#020617', touchAction: 'none' }} data-testid="sport-vision-play">
+    <div className="fixed inset-0 z-40 select-none" style={{ backgroundColor: '#0A0503', touchAction: 'none' }} data-testid="sport-vision-play">
       <div ref={containerRef} className="absolute inset-0" onPointerDown={onPointerDown} data-testid="sport-vision-field">
         <canvas ref={canvasRef} className="block h-full w-full" aria-label="Ball flight" role="img" />
       </div>
